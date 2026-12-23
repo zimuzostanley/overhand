@@ -1,8 +1,12 @@
 // The coach's words. Every number in them comes from the judgement; nothing is
 // said that wasn't worked out for this exact hand.
+import { without } from './cards.ts';
+import { kindOf, score } from './evaluate.ts';
 import { BIG_BLIND, CALL, FOLD, PREFLOP, RIVER, type Action, type Hand } from './hand.ts';
 import type { Judgement, Option } from './judge.ts';
 import { verdict } from './judge.ts';
+
+const [STRAIGHT, FLUSH, STRAIGHT_FLUSH] = [4, 5, 8] as const;
 
 export const percent = (x: number): string => {
   const p = Math.round(x * 100);
@@ -109,4 +113,58 @@ export function why(hand: Hand, j: Judgement): string[] {
 export function worthText(worth: number): string {
   const n = Math.abs(worth) >= 10 ? Math.round(worth) : Math.round(worth * 10) / 10;
   return n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0';
+}
+
+/** The cards still to come that would make you a straight or better, and what they'd make. */
+export function coming(hand: Hand, seat: number): { readonly count: number; readonly what: string } | undefined {
+  const board = hand.board;
+  if (board.length < 3 || board.length > 4) return undefined;
+  const mine = [...hand.hole(seat), ...board];
+  if (kindOf(score(mine)) >= STRAIGHT) return undefined;
+  const made = { straight: 0, flush: 0 };
+  for (const c of without(mine)) {
+    const after = score([...mine, c]);
+    // One that lands for everybody is no help.
+    if (kindOf(after) < STRAIGHT || (board.length === 4 && score([...board, c]) === after)) continue;
+    if (kindOf(after) === STRAIGHT) made.straight++;
+    else if (kindOf(after) === FLUSH || kindOf(after) === STRAIGHT_FLUSH) made.flush++;
+  }
+  const count = made.straight + made.flush;
+  if (count < 4) return undefined;
+  return { count, what: made.straight && made.flush ? 'a straight or a flush' : made.flush ? 'a flush' : 'a straight' };
+}
+
+/** How your chance compares with an even share, in a word. */
+export function standing(j: Judgement): string {
+  const share = j.chance * j.players;
+  return share < 0.8 ? 'Behind' : share < 1.15 ? 'About even' : share < 1.5 ? 'Ahead' : 'Well ahead';
+}
+
+/** Why the best choice is best, in one breath. `why` has the long version. */
+export function because(hand: Hand, j: Judgement): string {
+  const { best } = verdict(j, CALL);
+  const win = percent(j.chance);
+  const need = percent(j.price);
+  const spare = Math.round(j.chance * 100) - Math.round(j.price * 100);
+  const last = hand.street === RIVER;
+  const raise = j.options.filter((o) => o.action > 0).sort((a, b) => b.worth - a.worth)[0];
+  if (best.action === FOLD) {
+    if (spare < 0) return `You win ${win} of the time, but at this price you need ${need}.`;
+    if (hand.street === PREFLOP) return hand.high > BIG_BLIND ? 'A raise usually means good cards, and you’d have to pay again later.' : 'Weak cards mostly end up second best, and second best costs the most.';
+    return last ? 'It’s too close to be worth paying for.' : 'It looks close, but there’s more betting to come, and you’d have to pay again.';
+  }
+  if (best.action === CALL && j.toCall) {
+    if (spare >= 0) return `You win ${win} of the time and only need ${need}. That’s a good price.`;
+    return last ? 'It’s about even, so either choice is fine.' : `You win ${win} and need ${need}. It’s a little short, but you’ll win extra when your card comes.`;
+  }
+  if (best.action === CALL) {
+    if (!raise || (raise.called ?? 0) >= 0.5) return 'Checking is free, and a bet wouldn’t win you much more here.';
+    return `Checking is free. If you bet and they call, you’d only win ${percent(raise.called ?? 0)} of the time.`;
+  }
+  const { called = 0, folds = 0 } = best;
+  const they = hand.live === 2 ? 'they' : 'everyone';
+  if (called > 0.5) return `Even when ${hand.live === 2 ? 'they call' : 'someone calls'}, you win ${percent(called)} of the time. So get more chips in.`;
+  const risk = best.action - (hand.bets[hand.toAct] as number);
+  if (folds > risk / (risk + j.pot)) return `${they === 'they' ? 'They fold' : 'Everyone folds'} about ${percent(folds)} of the time, and that alone makes it pay.`;
+  return `Sometimes ${they} fold${they === 'they' ? '' : 's'}. When ${they === 'they' ? 'they don’t' : 'someone stays'}, you still win ${percent(called)}.`;
 }

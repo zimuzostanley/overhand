@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, parse, without } from '../src/core/cards.ts';
-import { actionLabel, habitOf, why } from '../src/core/explain.ts';
+import { actionLabel, because, coming, habitOf, why } from '../src/core/explain.ts';
 import { CALL, FOLD, Hand, replay, RIVER, type Action, type Start } from '../src/core/hand.ts';
 import { judge, verdict } from '../src/core/judge.ts';
 import { decide, PLAYERS, STEADY } from '../src/core/players.ts';
@@ -44,6 +44,40 @@ describe('the coach', () => {
     const a = ask('As 7d 9c 4d 2c 7h 9h Js 3c', [6, CALL, CALL]).j;
     const b = ask('As 7d Kc Kd 2c 7h 9h 5d 8c', [6, CALL, CALL]).j;
     expect(a).toEqual(b);
+  });
+  it('counts the cards that would make a straight or a flush', () => {
+    const at = (cards: string, streets: number) => coming(replay({ stacks: [200, 200], button: 0, cards: parse(cards) }, Array.from({ length: streets * 2 }, () => CALL)), 0);
+    expect(at('Ah 7h 2s 2d Kh 9h 3c 4s 5d', 1)).toEqual({ count: 9, what: 'a flush' });
+    expect(at('9c 8d 2s 2d 7h 6s Kc 4s Qd', 1)).toEqual({ count: 8, what: 'a straight' });
+    expect(at('Qs Js 2h 2d Ts 9s 4d 3c 5h', 1)).toEqual({ count: 15, what: 'a straight or a flush' });
+    expect(at('As Kd 2h 2d 9c 6s 3d Jh 5c', 1)).toBeUndefined();
+    // Four in a row in the middle: the card at the top end is only yours if you hold it.
+    expect(at('2c 3d 9s 9d 8h 7s 6d 5c Kh', 2)).toBeUndefined();
+  });
+  it('gives a short reason that agrees with the choice', () => {
+    const random = seeded(23);
+    const styles = [undefined, PLAYERS.kit.style];
+    const kinds = new Set<string>();
+    for (let g = 0; g < 100 && kinds.size < 4; g++) {
+      const start = { stacks: [60, 60], button: g % 2, cards: draw(DECK, 9, random) };
+      const hand = new Hand(start);
+      const actions: Action[] = [];
+      while (!hand.over) {
+        const table = hand.board.length ? strengths(hand.board) : undefined;
+        if (hand.toAct === 0) {
+          const j = judge({ start, actions, styles });
+          const text = because(hand, j);
+          kinds.add(j.best === FOLD ? 'fold' : j.best > 0 ? 'raise' : hand.toCall ? 'call' : 'check');
+          expect(text).not.toMatch(/NaN|undefined/);
+          expect(text.split(' ').length, text).toBeLessThan(32);
+          const [win, need] = [/You win (\d+)%/.exec(text)?.[1], /need (\d+)%/.exec(text)?.[1]].map(Number);
+          if (win && need) expect(j.best === FOLD ? win! < need! : win! >= need! || /short|even/.test(text), text).toBe(true);
+        }
+        const a = decide(hand, hand.toAct ? PLAYERS.kit.style : STEADY, table, random);
+        actions.push(a);
+        hand.act(a);
+      }
+    }
   });
   it('never argues with its own numbers', () => {
     const random = seeded(11);
