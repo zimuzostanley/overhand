@@ -1,0 +1,68 @@
+/*
+ * Every colour, size and corner in the app, shared with Overboard. Nothing
+ * else may define one. Each colour has one job: green a good choice or a card
+ * that helps, red a mistake or a card that hurts, yellow whoever is acting.
+ * Blue always means something you can tap.
+ */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f2f5f6;
+  --text: #14191c;
+  --text-2: #59646b;
+  --line: #dfe5e8;
+  --accent: #0a5c8f;
+  --on-accent: #ffffff;
+  --good: #44783c;
+  --bad: #b2484b;
+  --fill: #c9dbe6;
+  --felt: #83a1b1;
+  --felt-text: #14232b;
+  --seat: #e4ebee;
+  --acting: #edc948;
+  --card: #ffffff;
+  --card-edge: rgb(20 35 43 / 0.3);
+  --card-black: #14191c;
+  --card-red: #c0393d;
+  --card-back: #47606d;
+  --helps: #a9d3a2;
+  --hurts: #f0b4b5;
+  --radius: 6px;
+  --control: 44px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 20px;
+  --s5: 32px;
+  --s6: 56px;
+  --display: 700 24px/29px var(--font);
+  --title: 700 20px/26px var(--font);
+  --body: 400 16px/24px var(--font);
+  --strong: 600 16px/22px var(--font);
+  --small: 400 14px/20px var(--font);
+  --tiny: 600 12px/18px var(--font);
+  --font: 'Hanken Grotesk Variable', system-ui, sans-serif;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1316;
+  --surface: #1a2024;
+  --text: #f1f4f5;
+  --text-2: #a0abb2;
+  --line: #2a3237;
+  --accent: #7cc0ea;
+  --on-accent: #0b1f2b;
+  --good: #8cc084;
+  --bad: #ee8f90;
+  --fill: #29495c;
+  --felt: #587280;
+  --felt-text: #f4f7f8;
+  --seat: #29363d;
+  --card: #f1f4f5;
+}
+@media (min-width: 900px) {
+  :root {
+    --control: 40px;
+    --display: 700 38px/43px var(--font);
+  }
+}

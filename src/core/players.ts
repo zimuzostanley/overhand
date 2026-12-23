@@ -1,0 +1,134 @@
+// How the computer players decide. Each looks only at its own cards and the
+// table. The same code answers "how often would they do that with this hand?",
+// which is how the coach works out what they could be holding.
+import { comboOf } from './cards.ts';
+import { BIG_BLIND, CALL, FOLD, FLOP, PREFLOP, RIVER, type Action, type Hand } from './hand.ts';
+import type { Random } from './random.ts';
+import { PREFLOP_RANK, type Strengths } from './strength.ts';
+
+export interface Style {
+  /** Share of hands worth playing at a full table. */
+  readonly loose: number;
+  /** How readily good cards are bet and raised. */
+  readonly bold: number;
+  /** How often nothing is bet as if it were something. */
+  readonly bluff: number;
+  /** How hard to push off a hand: above 0 calls more, below folds more. */
+  readonly sticky: number;
+}
+
+export interface Player {
+  readonly name: string;
+  readonly about: string;
+  readonly style: Style;
+}
+
+export const PLAYERS = {
+  robin: { name: 'Robin', about: 'Plays most hands and hates to fold. Bet your good cards, and don’t bluff.', style: { loose: 0.55, bold: 0.25, bluff: 0.05, sticky: 0.13 } },
+  noor: { name: 'Noor', about: 'Waits for good cards. When Noor raises, believe it.', style: { loose: 0.17, bold: 0.5, bluff: 0.04, sticky: -0.05 } },
+  kit: { name: 'Kit', about: 'Bets and raises a lot, often with nothing much.', style: { loose: 0.42, bold: 0.9, bluff: 0.5, sticky: 0.02 } },
+  sam: { name: 'Sam', about: 'Plays good cards, bets them, and mixes in a few bluffs. Hard to read.', style: { loose: 0.26, bold: 0.7, bluff: 0.16, sticky: 0 } },
+  alex: { name: 'Alex', about: 'Likes to see the flop, then gives up without a good hand.', style: { loose: 0.38, bold: 0.35, bluff: 0.08, sticky: -0.1 } },
+} as const satisfies Record<string, Player>;
+export type PlayerId = keyof typeof PLAYERS;
+
+/** Plays the reader's seat when the coach looks ahead: sensible, nothing fancy. */
+export const STEADY: Style = { loose: 0.26, bold: 0.7, bluff: 0.12, sticky: 0 };
+
+/** What the player to act can see, apart from their cards. */
+export interface Spot {
+  readonly street: number;
+  readonly players: number;
+  readonly seats: number;
+  readonly toCall: number;
+  readonly pot: number;
+  readonly canRaise: boolean;
+  readonly raised: boolean;
+  /** Players still to act after this one, before the flop. */
+  readonly behind: number;
+}
+
+export function spotOf(hand: Hand): Spot {
+  let behind = 0;
+  if (hand.street === PREFLOP) {
+    for (let i = (hand.toAct + 1) % hand.size; i !== (hand.bigBlind + 1) % hand.size; i = (i + 1) % hand.size) if (!hand.folded[i]) behind++;
+  }
+  return {
+    street: hand.street,
+    players: hand.live,
+    seats: hand.size,
+    toCall: hand.toCall,
+    pot: hand.pot,
+    canRaise: hand.canRaise,
+    raised: hand.street === PREFLOP ? hand.high > BIG_BLIND : hand.high > 0,
+    behind,
+  };
+}
+
+/** Rises from 0 to 1 around `at`. */
+const above = (x: number, at: number, width: number): number => 1 / (1 + Math.exp((at - x) / width));
+
+/** Chances of folding and of raising, written to `out`; what's left is a check or call. */
+export function lean(spot: Spot, style: Style, rank: number, outs: number, out: Float64Array): void {
+  let fold = 0;
+  let raise = 0;
+  if (spot.street === PREFLOP) {
+    // Fewer players means more hands are worth playing; so does acting late.
+    const crowd = spot.seats === 2 ? 2.6 : 1 + (6 - spot.seats) * 0.17;
+    const share = 1 - (1 - style.loose) ** (crowd * (1.25 - 0.09 * spot.behind));
+    if (!spot.raised) {
+      fold = spot.toCall ? 1 - above(rank, 1 - share, 0.03) : 0;
+      raise = above(rank, 1 - share * (0.25 + 0.65 * style.bold), 0.04) * (0.3 + 0.7 * style.bold);
+    } else {
+      const price = spot.toCall / (spot.pot + spot.toCall);
+      const keep = share * (0.95 + 2.5 * style.sticky) * (1 + Math.max(0, 0.33 - price) * 1.8) / (1 + spot.toCall / BIG_BLIND / 11);
+      fold = 1 - above(rank, 1 - keep, 0.02);
+      raise = above(rank, 1 - keep * (0.08 + 0.25 * style.bold), 0.02) * (0.3 + 0.6 * style.bold);
+    }
+  } else {
+    // Each extra opponent is one more hand to beat.
+    const made = rank ** (1 + 0.6 * (spot.players - 2));
+    const draw = spot.street === RIVER ? 0 : outs * (spot.street === FLOP ? 0.038 : 0.021);
+    const worth = made + (1 - made) * draw;
+    if (!spot.raised) {
+      const value = above(made, 0.68, 0.05) * (0.3 + 0.65 * style.bold);
+      const nothing = (style.bluff * (1 - made) * (1 + 3 * draw) * 3) / spot.players;
+      raise = value + (1 - value) * Math.min(0.9, nothing);
+    } else {
+      const price = spot.toCall / (spot.pot + spot.toCall);
+      fold = 1 - above(worth, 1.85 * price - 0.06 + 0.04 * spot.street - style.sticky, 0.05);
+      raise = above(made, 0.93, 0.02) * (0.2 + 0.7 * style.bold) + style.bluff * 0.3 * (draw + 0.1);
+    }
+  }
+  if (!spot.canRaise) raise = 0;
+  // Nobody is perfectly predictable.
+  fold = spot.toCall ? Math.min(0.995, Math.max(0.005, fold)) : 0;
+  raise = Math.min(raise, 1 - fold);
+  out[0] = fold;
+  out[1] = raise;
+}
+
+const out = new Float64Array(2);
+
+/** How big a bet or raise. Never depends on the cards, so it gives nothing away. */
+function sizeOf(hand: Hand, random: Random): number {
+  let to: number;
+  if (hand.street === PREFLOP) {
+    const callers = Math.max(0, hand.pot / BIG_BLIND - 1.5);
+    to = hand.high > BIG_BLIND ? hand.high * (2.6 + random() * 0.8) : BIG_BLIND * (2.5 + random() * 1.5 + callers);
+  } else if (hand.high === 0) to = hand.pot * (0.4 + random() * 0.6);
+  else to = hand.high + (hand.pot + hand.toCall) * (0.6 + random() * 0.4);
+  to = Math.round(to);
+  // A raise that leaves next to nothing behind may as well be everything.
+  if (to > hand.maxRaise * 0.65) return hand.maxRaise;
+  return Math.max(hand.minRaise, to);
+}
+
+export function decide(hand: Hand, style: Style, table: Strengths | undefined, random: Random): Action {
+  const [a, b] = hand.hole(hand.toAct);
+  const i = comboOf(a, b);
+  lean(spotOf(hand), style, (table?.rank ?? PREFLOP_RANK)[i] as number, table?.outs[i] ?? 0, out);
+  const r = random();
+  if (r < (out[0] as number)) return FOLD;
+  return r < (out[0] as number) + (out[1] as number) ? sizeOf(hand, random) : CALL;
+}

@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { DECK, parse } from '../src/core/cards.ts';
+import { CALL, FOLD, Hand, RIVER, type Start } from '../src/core/hand.ts';
+import { draw, seeded } from '../src/core/random.ts';
+
+const deal = (stacks: number[], holes: string, board = '2c 7d 9h Js 3c', button = 0): Start => ({ stacks, button, cards: parse(`${holes} ${board}`) });
+
+describe('a hand', () => {
+  it('starts left of the big blind, and lets the big blind act last', () => {
+    const h = new Hand(deal([200, 200, 200], 'As Ad Ks Kd Qs Qd'));
+    expect([h.smallBlind, h.bigBlind, h.toAct, h.pot]).toEqual([1, 2, 0, 3]);
+    h.act(CALL).act(CALL);
+    expect([h.street, h.toAct, h.toCall, h.canRaise]).toEqual([0, 2, 0, true]);
+    h.act(CALL);
+    expect([h.street, h.toAct, h.board.length]).toEqual([1, 1, 3]);
+  });
+  it('has the button post the small blind and act first with two players', () => {
+    const h = new Hand(deal([200, 200], 'As Ad Ks Kd'));
+    expect([h.smallBlind, h.toAct]).toEqual([0, 0]);
+    h.act(CALL).act(CALL);
+    expect(h.toAct).toBe(1);
+  });
+  it('makes a raise at least as big as the one before', () => {
+    const h = new Hand(deal([200, 200, 200], 'As Ad Ks Kd Qs Qd'));
+    expect(h.minRaise).toBe(4);
+    h.act(10);
+    expect(h.minRaise).toBe(18);
+    expect(() => h.act(17)).toThrow();
+  });
+  it('doesn’t let a short all-in reopen the betting', () => {
+    const h = new Hand(deal([200, 200, 15], 'As Ad Ks Kd Qs Qd'));
+    h.act(10).act(CALL).act(15);
+    expect([h.toAct, h.toCall, h.canRaise]).toEqual([0, 5, false]);
+  });
+  it('gives the pot to the last player left, without showing cards', () => {
+    const h = new Hand(deal([200, 200, 200], '2s 3d Ks Kd Qs Qd'));
+    h.act(10).act(FOLD).act(FOLD);
+    expect([h.over, h.showdown, h.finalStacks()]).toEqual([true, false, [203, 199, 198]]);
+  });
+  it('makes side pots for shorter stacks', () => {
+    const h = new Hand(deal([50, 100, 200], 'As Ad Ks Kd Qs Qd'));
+    h.act(50).act(100).act(CALL);
+    expect(h.pots()).toEqual([{ amount: 150, winners: [0] }, { amount: 100, winners: [1] }]);
+    expect(h.finalStacks()).toEqual([150, 100, 100]);
+  });
+  it('hands back chips nobody could match', () => {
+    const h = new Hand(deal([200, 50], '4s 5d Ks Kd'));
+    h.act(200).act(CALL);
+    expect(h.finalStacks()).toEqual([150, 100]);
+  });
+  it('splits a pot, odd chip to the left of the button', () => {
+    const h = new Hand(deal([200, 200, 200], 'As Kd Ah Kc 2s 3d', 'Qc Jd 9h 8s 4c'));
+    h.act(5).act(CALL).act(CALL);
+    while (!h.over) h.act(CALL);
+    expect(h.finalStacks()).toEqual([202, 203, 195]);
+  });
+  it('asks nobody once all but one are all in', () => {
+    const h = new Hand(deal([200, 20, 200], 'As Ad Ks Kd Qs Qd'));
+    h.act(FOLD).act(20).act(CALL);
+    expect([h.over, h.showdown]).toEqual([true, true]);
+  });
+  it('never makes or loses a chip, whatever happens', () => {
+    const random = seeded(3);
+    for (let g = 0; g < 20_000; g++) {
+      const n = 2 + (g % 5);
+      const stacks = Array.from({ length: n }, () => 1 + Math.floor(random() * 60));
+      const h = new Hand({ stacks, button: g % n, cards: draw(DECK, n * 2 + 5, random) });
+      let steps = 0;
+      while (!h.over) {
+        const r = random();
+        if (++steps > 200) throw new Error('Never ends');
+        if (h.canRaise && r < 0.35) h.act(h.minRaise + Math.floor(random() * (h.maxRaise - h.minRaise + 1)));
+        else h.act(h.toCall && r > 0.8 ? FOLD : CALL);
+        expect(h.street === RIVER ? h.board.length : 5).toBe(5);
+      }
+      const end = h.finalStacks();
+      expect(end.reduce((a, b) => a + b)).toBe(stacks.reduce((a, b) => a + b));
+      expect(Math.min(...end)).toBeGreaterThanOrEqual(0);
+    }
+  });
+});
