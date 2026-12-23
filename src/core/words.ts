@@ -13,16 +13,16 @@ export const WORDS: readonly { readonly part: string; readonly words: readonly W
   {
     part: 'Chips and bets',
     words: [
-      word('pot', 'Pot', 'All the chips bet so far. The winner takes it.', 'It was a real pot once, and people threw their coins in.'),
-      word('blinds', 'Blind', 'Two players pay 1 and 2 before the cards come, and you take turns.', 'You pay before you’ve seen a card, so you’re betting blind. Without it, everyone would sit and wait for aces.'),
+      word('pot', 'Pot', 'The pile of chips bet so far. The winner takes it all.', 'It was a real pot once, and people threw their coins in.'),
+      word('blinds', 'Blind', 'A payment two players must make before they see their cards. Everyone takes turns.', 'You pay without having seen a card, so you’re betting blind.'),
       word('ante', 'Ante', 'A chip that everyone pays before the cards come. Some games have one.', 'It’s Latin for “before”.'),
       word('check', 'Check', 'Stay in without paying, when nobody has bet.', 'At a real table, people often just knock on it.'),
       word('call', 'Call', 'Pay the same as the last bet, and stay in.', 'By 1680, calling was a challenge: show me your hand.'),
       word('raise', 'Raise', 'Bet more than the last bet, so that everyone else must pay more or fold.', 'It means what it says: the price goes up.'),
       word('fold', 'Fold', 'Give up your cards, and whatever you’ve already put in.', 'Nobody seems to have written down why. You slide your cards away face down, and that’s that.'),
       word('bluff', 'Bluff', 'Bet with nothing, so that better cards fold.', 'An older “bluff” meant to blindfold a horse. Poker itself was once called Bluff.'),
-      word('all-in', 'All in', 'Bet every chip you have. Nobody can make you fold after that, and you can only win as much from each player as you put in.', 'It means just what it says, and people have said it since at least 1907.'),
-      word('button', 'Button', 'The D by a name. It marks the dealer and moves round each hand. After the flop, the dealer acts last.', 'Players used to pass a marker called the buck. That’s where “passing the buck” comes from.'),
+      word('all-in', 'All in', 'Bet every chip you have. Then you can’t be made to pay more or fold.', 'It means just what it says, and people have said it since at least 1907.'),
+      word('button', 'Button', 'The D next to a name. It marks the dealer, who goes last once there are cards in the middle.', 'Players used to pass a marker called the buck. That’s where “passing the buck” comes from.'),
     ],
   },
   {

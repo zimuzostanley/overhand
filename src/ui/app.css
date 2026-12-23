@@ -152,10 +152,11 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .seat.out:not(.you) .cards { opacity: 0.55; }
 .seat.out .seat-say { color: inherit; }
 .seat.acting, .seat.won, .point { box-shadow: 0 0 0 3px var(--acting); }
+.middle-name { text-align: center; font: var(--small); line-height: 1.2; margin-bottom: -2px; }
 .middle { display: flex; justify-content: center; gap: var(--s2); }
 .pot.point { justify-self: center; padding: var(--s1) var(--s3); border-radius: var(--radius); }
 .dealer.point { transform: scale(1.35); margin: 0 var(--s1); }
-.middle.point { justify-self: center; border-radius: var(--radius); outline: 6px solid var(--felt); box-shadow: 0 0 0 9px var(--acting); }
+.middle.point { justify-self: center; border-radius: var(--radius); outline: 2px solid var(--felt); box-shadow: 0 0 0 5px var(--acting); }
 .middle .card { --w: min(14cqw, 84px); }
 .seat.you { justify-self: center; min-height: 0; gap: var(--s4); padding: var(--s2) var(--s3); }
 .seat.you .seat-text { min-width: 84px; }

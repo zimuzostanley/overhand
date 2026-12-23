@@ -49,7 +49,12 @@ for (const kind of ['phone', 'desktop'] as const) {
       const anyway = page.getByRole('button', { name: /anyway$/ });
       const next = page.locator('.study-bar').getByRole('button', { name: /^(Next hand|Start the match|Play again|Play \w+)$/ }).last();
       for (let n = 1, hand = 0, stops = 0; n < 34 && hand < 7; n++) {
-        await act.first().or(next).or(anyway).first().waitFor({ timeout: 40_000 });
+        const more = page.locator('.study-bar').getByRole('button', { name: 'Next', exact: true });
+        await act.first().or(next).or(anyway).or(more).first().waitFor({ timeout: 40_000 });
+        for (let k = 1; await more.count(); k++) {
+          await shot(`${where}-${String(n).padStart(2, '0')}-step${k}`);
+          await more.click();
+        }
         await page.waitForTimeout(500);
         await shot(`${where}-${String(n).padStart(2, '0')}`);
         if (await next.count()) { hand++; await next.click(); }

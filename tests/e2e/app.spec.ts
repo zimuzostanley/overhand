@@ -62,29 +62,46 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
     await page.waitForTimeout(350);
     await acts(page).filter({ hasText: name }).click();
   };
-  const now = (text: RegExp) => expect(page.locator('.say-note').filter({ hasText: text })).toBeVisible({ timeout: 15_000 });
+  /** Each thing is shown on its own, and there's nothing to choose until the last. */
+  const steps = async (...heads: string[]) => {
+    for (const [i, head] of heads.entries()) {
+      await expect(page.locator('.study-side h2')).toHaveText(head, { timeout: 15_000 });
+      await expect(page.locator('.study-side h2')).toHaveCount(1);
+      const more = page.locator('.study-bar').getByRole('button', { name: 'Next', exact: true });
+      if (i === heads.length - 1) await expect(more).toHaveCount(0);
+      else {
+        await expect(page.locator('.study-bar .act')).toHaveCount(0);
+        await expect(page.locator('.felt .point').first()).toBeVisible();
+        await page.waitForTimeout(350);
+        await more.click();
+      }
+    }
+  };
 
   // The first choice is never told off. With aces, checking is stopped and betting gets paid.
-  await now(/These two cards are yours/);
+  await steps('The bottom row is yours', 'The top row is Robin’s', 'The middle row is for you both', 'They come a few at a time', 'You’re playing for the pot', 'You’ve each paid a little already', 'Now you choose');
+  await expect(page.getByText('Five shared cards will go here')).toBeVisible();
   await act(/^Call/);
-  await now(/a pair of aces/);
+  await expect(page.getByText('Shared cards, 2 more to come')).toBeVisible({ timeout: 15_000 });
+  await steps('The first three shared cards', 'You have a pair of aces', 'Robin checked. What will you do?');
   await act(/^Bet/);
   await bet(page);
-  await now(/A fourth card/);
+  await steps('A fourth card');
   await act(/^Check/);
   await insist(page);
-  await now(/That’s the last card/);
+  await steps('The fifth card, and the last');
   await act(/^Check/);
   await anyway(page).or(page.getByRole('heading', { name: /^You win/ })).first().waitFor();
   if (await anyway(page).count()) await insist(page);
   await expect(page.getByRole('heading', { name: /^You win \d+ with a pair of aces/ })).toBeVisible();
+  await expect(page.getByText(/That was one hand of poker/)).toBeVisible();
   await page.waitForTimeout(350);
   await next(page).click();
 
   // Nothing: betting at Robin is stopped, before anything is lost.
-  await now(/New cards, and not good ones/);
+  await steps('Not such good cards', 'But staying in is free');
   await act(/^Check/);
-  await now(/None of these match/);
+  await steps('Nothing here matches', 'You could bet anyway');
   await act(/^Bet/);
   await bet(page);
   await expect(page.getByRole('heading', { name: 'Wait. Checking is better' })).toBeVisible();
@@ -93,20 +110,20 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await page.getByRole('button', { name: 'Choose again' }).click();
   await act(/^Check/);
   await expect(page.locator('.praise')).toContainText('Good check');
-  await now(/^Still nothing\.$/);
+  await steps('Still nothing');
   await act(/^Check/);
-  await now(/Sometimes the best thing/);
+  await steps('Nothing at the end');
   await act(/^Check/);
   await page.waitForTimeout(350);
   await next(page).click();
 
   // Four hearts: a price, and then the flush.
-  await now(/Both your cards are hearts/);
+  await steps('Both your cards are hearts', 'Worth seeing more');
   await act(/^Call/);
-  await now(/Robin wants 4 chips/);
+  await steps('Now you have four hearts', 'But Robin bets 4', 'The bar can tell you');
   await expect(page.locator('.odds-bar b')).toBeVisible();
   await act(/^Call 4/);
-  await now(/That’s your flush/);
+  await steps('That’s your flush', 'Now it’s your turn to bet');
   await playOut(page);
   await expect(page.getByRole('heading', { name: /with a flush/ })).toBeVisible();
   await expect(page.getByText(/That’s the warm-up/)).toBeVisible();

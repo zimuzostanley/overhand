@@ -37,7 +37,7 @@ export type Show =
   | { readonly table: Script; readonly at: number; readonly read?: number; readonly point?: Point }
   | { readonly drill: DrillKind };
 /** What the words are about, outlined: seats (0 is you), or a part of the table. */
-export type Point = readonly number[] | 'pot' | 'middle' | 'dealer';
+export type Point = readonly (number | 'middle')[] | 'pot' | 'middle' | 'dealer';
 /** One small idea: a few words that name it, a sentence or two, and a picture of it. */
 export interface Step {
   /** Left out only where the answer to a question takes its place. */

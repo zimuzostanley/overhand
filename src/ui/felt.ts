@@ -1,5 +1,6 @@
 // The table: who sits where, what they've put in, and the cards.
 import { bestFive } from '../core/evaluate.ts';
+import { chips } from '../core/explain.ts';
 import { CALL, FOLD, Hand, OVER, PREFLOP } from '../core/hand.ts';
 import type { Point } from '../core/lessons.ts';
 import { cardBack, cardRow, cardSpace } from './cards.ts';
@@ -55,7 +56,7 @@ export function felt({ round, reveal = false, fresh = 0, dealt, point }: FeltVie
   const best = shown && !waiting ? [...winners].flatMap((w) => bestFive([...hand.hole(w), ...board])) : undefined;
   const final = hand.over && !waiting ? hand.finalStacks() : hand.stacks;
 
-  const pointed = (what: number | string): boolean => (typeof what === 'number' && Array.isArray(point) ? point.includes(what) : point === what);
+  const pointed = (what: number | string): boolean => (Array.isArray(point) ? point.includes(what) : point === what);
 
   const seat = (i: number): Child => {
     const you = i === YOU;
@@ -65,16 +66,21 @@ export function felt({ round, reveal = false, fresh = 0, dealt, point }: FeltVie
     const cards = !open ? (out ? null : h('span', { class: 'cards' }, cardBack(), cardBack())) : cardRow(hand.hole(i), lit);
     const name = you ? 'You' : playerAt(round, i).name;
     const status = winners.has(i) ? `Wins ${wonBy(hand, i)}` : say[i];
-    const text = h('span', { class: 'seat-text' }, h('span', { class: 'seat-name' }, name, i === hand.button ? h('i', { class: pointed('dealer') ? 'dealer point' : 'dealer', title: 'Dealer', 'aria-label': 'Dealer' }, 'D') : null), h('span', { class: 'seat-chips' }, String(final[i])), h('span', { class: 'seat-say' }, status || '\u00a0'));
+    const text = h('span', { class: 'seat-text' }, h('span', { class: 'seat-name' }, name, i === hand.button ? h('i', { class: pointed('dealer') ? 'dealer point' : 'dealer', title: 'Dealer', 'aria-label': 'Dealer' }, 'D') : null), h('span', { class: 'seat-chips' }, you || hand.size === 2 ? chips(final[i] as number) : String(final[i])), h('span', { class: 'seat-say' }, status || '\u00a0'));
     const cls = ['seat', you ? 'you' : '', out ? 'out' : '', !point && hand.toAct === i ? 'acting' : '', !point && winners.has(i) ? 'won' : '', pointed(i) ? 'point' : ''].filter(Boolean).join(' ');
     const style = you ? undefined : `grid-area:${place(i, hand.size - 1)}`;
     return you || !tap ? h('div', { class: cls, style }, text, cards) : h('button', { type: 'button', class: cls, style, title: `How ${name} plays`, onclick: () => tap(i) }, text, cards);
   };
 
+  // What the middle row is, and how much of it is still to come.
+  const left = 5 - board.length;
+  const middle = hand.over && !waiting ? 'Shared cards' : left === 5 ? 'Five shared cards will go here' : left ? `Shared cards, ${left} more to come` : 'Shared cards, all five';
+
   return h(
     'div',
     { class: `felt seats${hand.size}` },
     h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : seat(i))), h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, h('span', null, 'Pot'), h('b', null, String(hand.pot - hand.unmatched)))),
+    h('div', { class: 'middle-name' }, middle),
     h('div', { class: pointed('middle') ? 'middle point' : 'middle', role: 'group', 'aria-label': hand.street === PREFLOP ? 'No cards in the middle yet' : 'In the middle' }, [...cardRow(board, hand.street === OVER && best ? best : undefined, fresh).childNodes], Array.from({ length: 5 - board.length }, cardSpace)),
     seat(YOU),
   );

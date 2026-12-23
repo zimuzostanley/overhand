@@ -55,14 +55,14 @@ export function wins(x: number): string {
   return t.startsWith('almost') ? `${t} win` : `win ${t}`;
 }
 
-/** Where you stand when there's nothing to pay, next to an even share. */
+/** Where you stand when there's nothing to pay. */
 export function standing(j: Judgement): string {
   if (j.players === 2) {
     const n = Math.round(j.chance * 10);
     return `${n >= 8 ? 'Well ahead' : n > 5 ? 'Probably ahead' : n === 5 ? 'About even' : 'Probably behind'}: you’d ${wins(j.chance)}.`;
   }
   const share = j.chance * j.players;
-  return `${share < 0.75 ? 'Less than your share' : share < 1.2 ? 'About your share' : share < 1.6 ? 'More than your share' : 'Far more than your share'}: with ${j.players} players, you’d ${wins(j.chance)}.`;
+  return `You’d ${wins(j.chance)}. With ${j.players} players, that’s ${share < 0.75 ? 'not much' : share < 1.2 ? 'about average' : share < 1.6 ? 'good' : 'very good'}.`;
 }
 
 /** The chance beside the price, never closer than the words can tell apart. */
@@ -110,7 +110,7 @@ return `Checking is free. If you ${verb} and ${calls}, you’d ${called >= 0.05 
   if (called >= 0.5) return `Even when ${calls}, you ${wins(called)}. So get more chips in.`;
   if (strong(best)) return `When ${calls}, you ${wins(called)}. With this many players, that’s worth a raise.`;
   const risk = best.action - j.already;
-  if (folds > risk / (risk + j.pot)) return `${gone} ${times(folds)}, and that alone makes it pay.`;
+  if (folds > risk / (risk + j.pot)) return `${gone} ${times(folds)}, and that alone makes it worth it.`;
   return `It can win two ways. ${gone} ${times(folds)}, and otherwise you still ${wins(called)}.`;
 }
 

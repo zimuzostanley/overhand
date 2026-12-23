@@ -5,7 +5,7 @@ import { cardRow } from './cards.ts';
 import { h } from './dom.ts';
 
 const ROWS: readonly (readonly [cards: string, how: string])[] = [
-  ['Ah Qc 9d 6s 3h', 'Every second hand'],
+  ['Ah Qc 9d 6s 3h', 'Half of all hands'],
   ['Ks Kd 9h 7c 4s', '42 in 100'],
   ['Js Jd 4h 4c As', '1 in 21'],
   ['8s 8d 8h Kc 5s', '1 in 47'],

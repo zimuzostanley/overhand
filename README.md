@@ -1,6 +1,6 @@
 # Overhand
 
-Learn Texas hold'em by playing it, starting from nothing. Three arranged hands show you the ropes, then you play five computer opponents one-on-one, each with a habit to figure out, and finish at a full table. Before you make a costly choice you're stopped, told why, and can choose again. Short lessons are there when you want them, along with where poker and its words come from ([sources](docs/words.md)).
+Learn Texas hold'em by playing it, starting from nothing. Three practice hands show you the ropes, one step at a time, then you play five computer opponents one-on-one, each with a habit to figure out, and finish at a full table. Before you make a costly choice you're stopped, told why, and can choose again. Short lessons are there when you want them, along with where poker and its words come from ([sources](docs/words.md)).
 
 https://overhandpoker.pages.dev
 

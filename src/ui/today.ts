@@ -41,7 +41,7 @@ export function todayScreen(): Child {
       { class: 'page today' },
       brand,
       art,
-      h('div', { class: 'group' }, h('h1', null, 'Learn poker by playing it'), h('p', null, 'You don’t need to know anything. Sit down with Robin, and each rule is explained when it first matters. If you’re about to make a mistake, you’ll be stopped and told why.'), h('p', { class: 'note' }, 'The first three hands are arranged to show you something. After that the cards are random.'), h('div', { class: 'actions' }, primary('Deal me in', go('#match-robin')))),
+      h('div', { class: 'group' }, h('h1', null, 'Learn poker by playing it'), h('p', null, 'You don’t need to know anything. You’ll play against Robin, who’s part of the app, and learn each rule when you need it.'), h('p', { class: 'note' }, 'It starts with three practice rounds, explained step by step. Then you play a real match.'), h('div', { class: 'actions' }, primary('Deal me in', go('#match-robin')))),
     );
   }
   return h(

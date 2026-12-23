@@ -26,10 +26,10 @@ export function noteFor(hand: Hand, told: readonly string[]): Note | undefined {
   const quiet = early || (!hand.toCall && !coming(hand, YOU));
   const all: readonly (readonly [when: boolean, note: Note])[] = [
     [hand.toCall > 0 && hand.toCall === hand.stacks[YOU], named('all-in')],
-    [hand.blind > BIG_BLIND, { id: 'doubled', text: 'The blinds have doubled, so sitting and waiting costs more. In a match they double every ten hands. Home tournaments do the same, or nobody would ever get to bed.' }],
+    [hand.blind > BIG_BLIND, { id: 'doubled', text: 'The blinds have doubled, so sitting and waiting costs more. In a match they double every ten hands, so that it ends.' }],
     [hand.size > 2, { id: 'crowd', text: 'With more players at the table, somebody usually has something. Play fewer hands than you did one-on-one, and fold the rest.' }],
     [early && hand.high > hand.blind, { id: 'raised', text: 'A raise means you must pay more to stay in. Match it, raise again, or fold.' }],
-    [!early && hand.toCall > 0, { id: 'price', text: 'The bar is how often you’d win. The mark is how often you need to, at this price. Short of the mark, fold. Well past it, pay.' }],
+    [!early && hand.toCall > 0, { id: 'price', text: 'The bar fills up to how often you’d win. The mark is how often you need to. Short of the mark, fold. Well past it, pay.' }],
     [quiet && made === 5, named('flush')],
     [quiet && made === 6, named('full')],
     [early, named('blinds')],
