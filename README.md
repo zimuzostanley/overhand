@@ -1,4 +1,4 @@
-# Overcard
+# Overhand
 
 Learn poker by playing it. Twelve short lessons, a no-limit hold'em table against the computer, and a coach that goes back over each hand and shows which choices cost you and why. Runs entirely in the browser. No accounts, no AI key, no money.
 
@@ -25,9 +25,9 @@ So its advice is about these players, not a perfect opponent. Every number a les
 
 ## Putting it online
 
-It's a folder of static files: no server, no accounts, no keys. It lives at https://overcard.overboard.workers.dev.
+It's a folder of static files: no server, no accounts, no keys. It lives at https://overhandpoker.pages.dev.
 
 ```sh
-npm run build && npx -p node@22 -p wrangler wrangler deploy
+npm run build && npx -p node@22 -p wrangler wrangler pages deploy --branch main
 npx playwright test -c playwright.live.config.ts   # the browser tests, against the live site
 ```

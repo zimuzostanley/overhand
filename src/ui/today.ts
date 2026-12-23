@@ -31,7 +31,7 @@ export function todayScreen(): Child {
   return h(
     'div',
     { class: 'page today' },
-    h('div', { class: 'brand' }, 'Overcard', iconLink('settings', 'Settings', '#options')),
+    h('div', { class: 'brand' }, 'Overhand', iconLink('settings', 'Settings', '#options')),
     h('div', { class: 'felt welcome', 'aria-hidden': 'true' }, cardRow(parse('As Kh Qd Jc Ts'))),
     fresh
       ? h('div', { class: 'group' }, h('h1', null, 'Learn poker by playing it'), h('p', null, 'Three short lessons cover the rules. Then you play against the computer, and after each hand you see which choices cost you and why.'), h('div', { class: 'actions' }, primary('Start with the cards', go('#lesson-order')), h('a', { class: 'quiet', href: '#table' }, 'I know the rules, deal me in')))

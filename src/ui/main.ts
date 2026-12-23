@@ -56,7 +56,7 @@ function start(app: HTMLElement): void {
     const [node, dispose] = root(() => h('div', { style: 'display:contents' }, r.screen));
     leave = dispose;
     app.toggleAttribute('data-focus', r.focus ?? false);
-    document.title = r.title === 'Today' ? 'Overcard' : `${r.title}, Overcard`;
+    document.title = r.title === 'Today' ? 'Overhand' : `${r.title}, Overhand`;
     main.replaceChildren(node);
     main.scrollTop = 0;
     if (!first) main.focus({ preventScroll: true });
