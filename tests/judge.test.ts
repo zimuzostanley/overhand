@@ -238,4 +238,25 @@ describe('the coach', () => {
     expect(at('As Kd', '9h 8h', 'Kh 4h 2c Js')).toBeCloseTo(35 / 44, 6);
     expect(at('2s 3d', 'As Ad', 'Ah Ac Kd Kh Qs')).toBe(0);
   });
+  it('talks about the players who are really left', () => {
+    const styles = [undefined, ...Object.values(PLAYERS).map((p) => p.style)];
+    const at = (two: string, button: number, actions: Action[], stacks = Array.from({ length: 6 }, () => 200)) => {
+      const mine = parse(two);
+      const start = { stacks, button, cards: [...mine, ...without(mine).slice(0, 15)] };
+      const j = judge({ start, actions, styles });
+      const hand = replay(start, actions);
+      return { j, all: [because(hand, j), ...j.options.map((o) => (verdict(j, o.action).mistake ? because(hand, j, undefined, o.action) : praise(hand, j, o.action)))].join(' | ') };
+    };
+    // Everyone folds to your small blind: one player left, and no raise.
+    const blinds = at('Kh 7c', 5, [FOLD, FOLD, FOLD, FOLD]);
+    expect(blinds.j.players).toBe(2);
+    expect(blinds.j.loose).toBe(false);
+    expect(blinds.all).not.toMatch(/many players|full table|pay a raise/);
+    // A raise and a call, with the blinds to come: never "few players" or "only one".
+    expect(at('Ah Qd', 0, [FOLD, 6, CALL]).all).not.toMatch(/few players|only one/);
+    // Nobody has chips left to bet, so nobody can ask for more.
+    const last = judge({ start: { stacks: [40, 10], button: 1, cards: parse('Jh Ts As Kd 9c 8c 3h 2s 5d') }, actions: [10], styles: [undefined, PLAYERS.sam.style] });
+    const hand = replay({ stacks: [40, 10], button: 1, cards: parse('Jh Ts As Kd 9c 8c 3h 2s 5d') }, [10]);
+    for (const best of [FOLD, last.best]) expect(because(hand, { ...last, best })).not.toMatch(/again/);
+  });
 });

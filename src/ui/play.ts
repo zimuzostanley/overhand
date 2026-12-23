@@ -86,7 +86,8 @@ function suitName(hand: Hand): string {
 /** How two cards compare with every other start. */
 function startLine(hand: Hand, j: Judgement | undefined): string {
   const rank = PREFLOP_RANK[comboOf(...hand.hole(YOU))] as number;
-  if (hand.size > 2) {
+  if (hand.live === 2 && hand.toCall && foldsAtATable(hand)) return 'Too weak to pay a raise for.';
+  if (hand.live > 2) {
     if (!hand.toCall) return 'It costs nothing to see the flop.';
     if (foldsAtATable(hand)) return rank > 0.5 ? 'Fine one-on-one, but too weak with this many players.' : 'Weak cards.';
     if (!j) return '\u00a0';
@@ -435,7 +436,7 @@ export function playScreen(who?: PlayerId): Child {
       end === 'won' ? h('h2', null, `You beat ${playerAt(r, 1).name}!`) : end === 'lost' ? h('h2', null, `${playerAt(r, 1).name} has all your chips`) : null,
       end ? h('p', null, `${outcome(r)}.`) : h('h2', null, outcome(r)),
       lines ? h('p', null, lines) : null,
-      caught(r) ? null : well(),
+      caught(r) || (now.showdown && left < (r.start.stacks[YOU] as number) && praise()?.text.includes('ahead')) ? null : well(),
       insisted() || !coached ? (p && luck(p) ? h('p', null, luck(p)) : null) : p && netOf(p) < 0 && luck(p) ? h('p', null, luck(p)) : null,
       end === 'won' ? h('p', { class: 'learned' }, playerAt(r, 1).learned) : end === 'lost' ? h('p', null, 'One match is mostly luck. Play again: over a few, the better player comes out ahead.') : null,
       warm === OPENING.length - 1 ? h('p', { class: 'learned' }, `That’s the warm-up. Now the cards are random and it counts: ${PLAYERS[who ?? 'robin'].chips} chips each, and whoever takes them all wins.`) : null,

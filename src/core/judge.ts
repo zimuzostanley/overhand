@@ -257,7 +257,8 @@ export const strong = (o: Option): boolean => o.strong ?? (o.called ?? 0) >= 0.5
 
 /** With a full table, most hands are folds, whatever could be squeezed out of these particular players. */
 export function foldsAtATable(hand: Hand): boolean {
-  if (hand.size === 2 || hand.street !== PREFLOP || !hand.toCall) return false;
+  // Once everyone else has folded to the blinds, it's as good as one-on-one.
+  if (hand.size === 2 || hand.street !== PREFLOP || !hand.toCall || (hand.live === 2 && hand.high === hand.blind)) return false;
   const [a, b] = hand.hole(hand.toAct);
   const out = new Float64Array(2);
   lean(spotOf(hand), STEADY, PREFLOP_RANK[comboOf(a, b)] as number, 0, out);
@@ -291,7 +292,7 @@ function recommend(all: readonly Option[], hand: Hand, chance: number): Action {
   // With strong cards, raising first in is right even when a trap would do as well against this table.
   const raise = opening ? options.filter((o) => o.action > 0 && top - o.worth <= Math.max(0.5, top * 0.2)).sort((a, b) => b.worth - a.worth)[0]?.action : has((a) => a > 0);
   // One-on-one there's no waiting for good cards, so a hand that's worth anything gets played.
-  const fold = opening && hand.size === 2 && top > 0 ? undefined : has((a) => a === FOLD);
+  const fold = opening && hand.live === 2 && top > 0 ? undefined : has((a) => a === FOLD);
   return fold ?? (opening ? raise : undefined) ?? has((a) => a === CALL) ?? raise ?? CALL;
 }
 

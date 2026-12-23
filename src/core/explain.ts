@@ -85,16 +85,18 @@ export function because(hand: Hand, j: Judgement, rival?: string, taken?: Action
   const raise = other ?? j.options.filter((o) => o.action > 0).sort((a, b) => b.worth - a.worth)[0];
   if (taken !== undefined && verdict(j, taken).oversized) return `You’d risk ${taken - j.already} to win ${j.pot}. ${doing(hand, best.action)} ${best.action > 0 ? 'does the job for less' : 'is better'}.`;
   if (best.action === FOLD) {
-    if (early && hand.size > 2 && !all) return j.players > 2 ? 'With this many players, somebody usually has better. Fold, and wait for stronger cards.' : 'These cards aren’t strong enough to pay a raise for. Better ones will come.';
+    // Whether anyone could still make you pay again.
+    const more = !all && hand.street !== RIVER && hand.stacks.some((s, i) => i !== hand.toAct && !hand.folded[i] && s > 0);
+    if (early && more && j.players > 2) return 'With this many players, somebody usually has better. Fold, and wait for stronger cards.';
     if (!enough) return against(j);
+    if (!more) return 'It’s too close to be worth paying for.';
     if (early) return hand.high > hand.blind ? 'These cards aren’t strong enough to pay a raise for. You’d often have to pay again later.' : 'Weak cards mostly end up second best, and second best is what costs you.';
-    const more = !all && hand.stacks.some((s, i) => i !== hand.toAct && !hand.folded[i] && s > 0);
-    return hand.street === RIVER || !more ? 'It’s too close to be worth paying for.' : `The price is fine now, but ${rival ?? 'someone'} will often bet again, and you’d have to pay twice.`;
+    return `The price is fine now, but ${rival ?? 'someone'} will often bet again, and you’d have to pay twice.`;
   }
   if (best.action === CALL && j.toCall) {
     if (other) return `If you raise and ${calls}, you’d ${wins(other.called ?? 0)}. Calling costs less and keeps you in.`;
     if (enough) return `${against(j)} ${early ? 'So it’s worth seeing more cards.' : 'So it’s worth paying.'}`;
-    if (early) return `It’s close, but there ${duel ? 'is only one player' : 'are few players'} to beat, so it’s worth a look.`;
+    if (early) return duel ? 'It’s close, but there’s only one player to beat, so it’s worth a look.' : 'It’s close, but these cards are strong enough to see the flop.';
     return hand.street === RIVER ? 'It’s so close that it hardly matters.' : `${against(j)} But you’ll win more chips if your card comes, and that makes up for it.`;
   }
   if (best.action === CALL) {
@@ -121,7 +123,7 @@ export function praise(hand: Hand, j: Judgement, action: Action, rival?: string)
   if (action > 0) {
     if (v.best.action <= 0) {
       if (v.cost <= 1) return `That was close. ${other} was just as good.`;
-      return `${other} would have been better.${strong(v.taken) ? '' : ` You were behind if ${rival ?? 'anyone'} called.`}`;
+      return strong(v.taken) ? undefined : `${other} would have been better. You were behind if ${rival ?? 'anyone'} called.`;
     }
     if (strong(v.taken)) return `Good ${bet}. You were probably ahead.`;
     return (v.taken.folds ?? 0) >= 0.5 ? `Good ${bet}. ${rival ? `${rival} often folds` : 'They often fold'} to that.` : undefined;
