@@ -1,6 +1,10 @@
 # Overhand
 
-Learn poker by playing it. Thirteen short lessons, a no-limit hold'em table against the computer, and a coach that goes back over each hand and shows which choices cost you and why. Runs entirely in the browser. No accounts, no AI key, no money.
+Learn Texas hold'em by playing it, starting from nothing. Three arranged hands show you the ropes, then you play five computer opponents one-on-one, each with a habit to figure out, and finish at a full table. Before you make a costly choice you're stopped, told why, and can choose again. Short lessons are there when you want them.
+
+https://overhandpoker.pages.dev
+
+Runs entirely in the browser. No accounts, no AI key, no money.
 
 ```
 npm install
@@ -10,6 +14,7 @@ npm run test:e2e          # browser tests, phone and desktop (needs Chrome)
 npm run build             # typecheck and build to dist/
 node scripts/arena.ts     # computer players against each other
 node scripts/arena.ts coach 90 1 4   # does the coach's advice win chips?
+node scripts/duels.ts     # do the opponents play the way the app says they do?
 node scripts/look.ts URL  # pictures of every screen, in .look/
 ```
 
@@ -21,11 +26,11 @@ node scripts/look.ts URL  # pictures of every screen, in .look/
 
 `reads.ts` starts each opponent with every possible hand and reweights it by how likely that player is to have acted as they did. `judge.ts` deals the rest of the hand 8,000 times from those reads and plays every choice to the end against the same players. A choice is a mistake when it costs a clear amount on average. The coach never looks at anyone's cards or at who won.
 
-So its advice is about these players, not a perfect opponent. Every number a lesson quotes is recomputed in `tests/lessons.test.ts`.
+So its advice is about these players, not a perfect opponent. The chances and prices the lessons quote are worked out again in `tests/lessons.test.ts`.
 
 ## Putting it online
 
-It's a folder of static files: no server, no accounts, no keys. It lives at https://overhandpoker.pages.dev.
+It's a folder of static files, so any web host will do.
 
 ```sh
 npm run build && npx -p node@22 -p wrangler wrangler pages deploy --branch main
