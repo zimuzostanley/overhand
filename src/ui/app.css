@@ -39,9 +39,9 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .choice { display: flex; gap: var(--s1); padding: var(--s1); border-radius: var(--radius); background: var(--surface); }
 .choice button { flex: 1; height: calc(var(--control) - 2 * var(--s1)); padding: 0 var(--s1); border: 0; border-radius: var(--radius); background: none; font: var(--strong); }
 .choice button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
-.row { display: flex; align-items: center; gap: var(--s3); min-height: 68px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.row { display: flex; align-items: center; gap: var(--s3); min-height: 68px; padding: var(--s2) 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
 .row-text { flex: 1; min-width: 0; }
-.row-title, .row-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-title, .row-sub { display: block; }
 .row-title { font: var(--strong); }
 .row-sub { font: var(--small); color: var(--text-2); }
 .row > .icon { width: 18px; height: 18px; color: var(--text-2); }

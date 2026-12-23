@@ -273,8 +273,14 @@ function recommend(all: readonly Option[], hand: Hand, chance: number): Action {
   if (foldsAtATable(hand)) return FOLD;
   const priced = chance >= hand.toCall / (hand.pot + hand.toCall);
   const options = all.filter((o) => {
-    // A bet nobody folds to, with cards that lose when called, only pays through clever play later.
-    if (o.action > 0) return strong(o) || (o.folds ?? 0) >= 0.2;
+    if (o.action > 0) {
+      if (strong(o)) return true;
+      // A bluff has to work by itself, or have cards to come that would rescue it. And nobody learns by bluffing at a bet.
+      const folds = o.folds ?? 0;
+      if (hand.street === PREFLOP) return hand.high === hand.blind && folds >= 0.2;
+      const risk = o.action - (hand.bets[hand.toAct] as number);
+      return !hand.high && (folds > risk / (risk + hand.pot) || (folds >= 0.2 && coming(hand, hand.toAct) !== undefined));
+    }
     // Nor is it worth paying too much without cards to come that would win it.
     return o.action !== CALL || !hand.toCall || priced || hand.street === PREFLOP || coming(hand, hand.toAct) !== undefined;
   });

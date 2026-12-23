@@ -121,8 +121,15 @@ export class Hand {
   get toCall(): number {
     return Math.min(this.stacks[this.toAct] as number, this.high - (this.bets[this.toAct] as number));
   }
-  get maxRaise(): number {
+  /** Every chip of the player to act. */
+  get everything(): number {
     return (this.bets[this.toAct] as number) + (this.stacks[this.toAct] as number);
+  }
+  /** As much as anyone left could match: betting more would only be handed back. */
+  get maxRaise(): number {
+    let most = 0;
+    for (let i = 0; i < this.size; i++) if (i !== this.toAct && !this.folded[i]) most = Math.max(most, (this.bets[i] as number) + (this.stacks[i] as number));
+    return Math.min(this.everything, most);
   }
   get minRaise(): number {
     return Math.min(this.maxRaise, this.high + this.step);
@@ -134,9 +141,12 @@ export class Hand {
     return this.stacks.some((s, i) => i !== me && s > 0 && !this.folded[i]);
   }
 
-  act(action: Action): this {
+  act(wanted: Action): this {
     const me = this.toAct;
     if (this.over) throw new Error('The hand is over');
+    // Hands kept from before bets were held to what others have play out the same with the rest left off.
+    const spare = wanted > this.maxRaise && wanted <= this.everything;
+    const action = !spare ? wanted : this.canRaise ? this.maxRaise : CALL;
     if (action === FOLD) this.folded[me] = true;
     else if (action === CALL) this.pay(me, this.toCall);
     else {

@@ -73,7 +73,7 @@ describe('the coach', () => {
           expect(text).not.toMatch(/NaN|undefined|%/);
           expect(text.split(' ').length, text).toBeLessThanOrEqual(36);
           if (kind === 'fold' && j.chance < j.price) expect(text).toBe(against(j));
-          if (kind === 'fold' && j.chance >= j.price) expect(text).not.toMatch(/and need/);
+          if (kind === 'fold' && j.chance >= j.price) expect(text).not.toMatch(/you need/);
           if (kind === 'call' && j.chance < j.price) expect(text).not.toMatch(/worth paying|just enough/);
           if (hand.street === RIVER) expect(text).not.toMatch(/when your card comes|betting to come/);
         }
@@ -214,6 +214,11 @@ describe('the coach', () => {
             const said = v.mistake ? undefined : praise(hand, j, o.action, 'Kit');
             if (said?.includes('just as good')) expect(v.cost).toBeLessThanOrEqual(1);
             if (said?.includes('often folds')) expect(o.folds).toBeGreaterThanOrEqual(0.5);
+            if (said?.startsWith('Good')) expect(Math.sign(v.best.action)).toBe(Math.sign(o.action));
+            if (o.action > 0 && o.action === j.best && !o.strong && hand.board.length) {
+              expect(hand.high, 'no bluffing at a bet').toBe(0);
+              expect(o.folds).toBeGreaterThanOrEqual(0.2);
+            }
             if (said?.includes('too much')) expect(j.chance).toBeLessThan(j.price);
           }
         }

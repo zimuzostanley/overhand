@@ -84,12 +84,13 @@ function suitName(hand: Hand): string {
 }
 
 /** How two cards compare with every other start. */
-function startLine(hand: Hand): string {
+function startLine(hand: Hand, j: Judgement | undefined): string {
   const rank = PREFLOP_RANK[comboOf(...hand.hole(YOU))] as number;
   if (hand.size > 2) {
     if (!hand.toCall) return 'It costs nothing to see the flop.';
     if (foldsAtATable(hand)) return rank > 0.5 ? 'Fine one-on-one, but too weak with this many players.' : 'Weak cards.';
-    return 'Good enough to play, even with this many players.';
+    if (!j) return '\u00a0';
+    return j.best === FOLD ? 'Borderline with this many players.' : 'Good enough to play, even with this many players.';
   }
   const word = rank > 0.68 ? 'A good start' : rank > 0.4 ? 'So-so' : 'Weak cards';
   const tenth = Math.round(rank * 10);
@@ -158,7 +159,8 @@ function reveal(r: Round): string | undefined {
 function clean(p: Played): boolean {
   return Object.entries(p.judged).every(([at, j]) => {
     const action = p.actions[Number(at)] as Action;
-    return verdict(j, action).cost <= 1 && !(action === CALL && j.toCall > 0 && j.chance < j.price);
+    const v = verdict(j, action);
+    return !v.oversized && Math.sign(v.best.action) === Math.sign(action);
   });
 }
 
@@ -191,8 +193,9 @@ function caught(r: Round): string | undefined {
 function sizer(hand: Hand, wanted: Action | undefined, done: (a: Action) => void, back: () => void): Child {
   const { minRaise, maxRaise } = hand;
   const fit = (n: number) => Math.max(minRaise, Math.min(maxRaise, Math.round(n)));
+  const most = maxRaise === hand.everything ? 'All in' : 'All of theirs';
   const [usual = minRaise, bigger = maxRaise] = sizes(hand);
-  const presets: [string, number][] = hand.high ? [['Smallest', minRaise], ['Usual', usual], ['All in', maxRaise]] : [['Half the pot', usual], ['The pot', bigger], ['All in', maxRaise]];
+  const presets: [string, number][] = hand.high ? [['Smallest', minRaise], ['Usual', usual], [most, maxRaise]] : [['Half the pot', usual], ['The pot', bigger], [most, maxRaise]];
   const to = signal(wanted ?? usual);
   // Even steps on the slider multiply the bet, so the small sizes people use aren't squeezed into one corner.
   const ratio = Math.log(maxRaise / minRaise);
@@ -204,6 +207,14 @@ function sizer(hand: Hand, wanted: Action | undefined, done: (a: Action) => void
     slider,
     h('div', { class: 'acts' }, iconButton('back', 'Back', back), h('button', { type: 'button', class: 'act', onclick: () => done(to.peek()) }, () => actionLabel(hand, to()))),
   );
+}
+
+/** Whether how someone plays is a reason for the coach's choice, and not an argument against it. */
+function speaksFor(who: PlayerId, hand: Hand, best: Action, taken: Action): boolean {
+  if (who === 'robin') return best > 0 || (taken > 0 && !hand.toCall);
+  if (who === 'noor') return best === FOLD;
+  if (who === 'kit') return hand.toCall > 0 && best === CALL && taken === FOLD;
+  return false;
 }
 
 /** `who` for a one-on-one match; left out, the big table. */
@@ -219,7 +230,7 @@ export function playScreen(who?: PlayerId): Child {
   const coached = settings.peek().coach === 'on';
   const helping = signal(false);
   const sizing = signal(false);
-  /** Whether checking a good hand has been stopped in this match. After that it's only mentioned. */
+  /** Whether being shy with a good hand has been stopped in this match. After that it's only mentioned. */
   let reminded = false;
   /** Praise already given. Hearing it again teaches nothing. */
   const heard = new Set<string>();
@@ -300,7 +311,7 @@ export function playScreen(who?: PlayerId): Child {
       const v = verdict(j, action);
       // The first choice anyone ever makes isn't the moment to be told off.
       const learning = session.peek().warmup !== undefined && now.street === PREFLOP && action === CALL;
-      const shy = v.mistake && action === CALL && !now.toCall && session.peek().warmup === undefined;
+      const shy = v.mistake && action === CALL && v.best.action > 0 && session.peek().warmup === undefined;
       const again = shy && reminded;
       if (v.mistake && !learning && !again) {
         reminded ||= shy;
@@ -317,7 +328,7 @@ export function playScreen(who?: PlayerId): Child {
       const tip = `bluff-${who}`;
       const teach = rivalName && now.board.length && missedBluff(j, action) && !settings.peek().told.includes(tip);
       if (teach) change({ told: [...settings.peek().told, tip] });
-      let text = teach ? `That’s safe. But ${rivalName} folds to a ${now.high ? 'raise' : 'bet'} here ${times(v.best.folds ?? 0)}, so even a bluff would pay.` : again ? `You could have bet there. ${because(now, j, rivalName, action)}` : v.mistake ? undefined : praiseFor(now, j, action, rivalName);
+      let text = teach ? `That’s safe. But ${rivalName} folds to a ${now.high ? 'raise' : 'bet'} here ${times(v.best.folds ?? 0)}, so even a bluff would pay.` : again ? `You could have ${now.high ? 'raised' : 'bet'} there. ${because(now, j, rivalName, action)}` : v.mistake ? undefined : praiseFor(now, j, action, rivalName);
       if (text?.startsWith('Good')) {
         if (heard.has(text)) text = undefined;
         else heard.add(text);
@@ -479,7 +490,7 @@ export function playScreen(who?: PlayerId): Child {
         { class: 'stack', role: 'alert' },
         h('h2', null, oversized ? 'Wait. That’s far more than you need' : `Wait. ${doing(now, best.action)} is better`),
         bad.j.toCall && now.board.length && !oversized ? odds(bad.j, why) : h('p', null, why),
-        who && now.board.length ? h('p', { class: 'muted' }, playerAt(r, 1).about) : null,
+        who && now.board.length && speaksFor(who, now, best.action, bad.action) ? h('p', { class: 'muted' }, playerAt(r, 1).about) : null,
       );
     }
     const j = advice();
@@ -497,7 +508,7 @@ export function playScreen(who?: PlayerId): Child {
       well(),
       since.length ? h('p', { class: 'muted' }, `${since.join('. ')}.`) : null,
       h('h2', null, `You have ${holding(now)}`),
-      now.board.length ? null : h('p', null, startLine(now)),
+      now.board.length ? null : h('p', null, startLine(now, j)),
       draw ? h('p', null, draw.what === 'a flush' ? `One more ${suitName(now)} makes you a flush, and ${draw.count} are still out there.` : `${draw.count} cards would make you ${draw.what}.`) : null,
       priced ? (j ? odds(j) : h('p', { class: 'note', role: 'status' }, 'Working out your chances…')) : now.board.length ? h('p', null, j ? standing(j) : '\u00a0') : null,
       say ? h('p', { class: 'say-note' }, told?.word ? h('b', null, `${told.word}. `) : null, say, told?.story ? h('span', null, told.story) : null) : null,

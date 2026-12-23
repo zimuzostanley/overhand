@@ -13,8 +13,8 @@ function statuses(r: Round): string[] {
   say[hand.smallBlind] = `Small blind ${hand.paid[hand.smallBlind]}`;
   say[hand.bigBlind] = `Big blind ${hand.paid[hand.bigBlind]}`;
   for (const a of r.actions) {
-    const { toAct: me, street, toCall, high, maxRaise } = hand;
-    const allIn = a > 0 ? a === maxRaise : a === CALL && toCall > 0 && toCall === hand.stacks[me];
+    const { toAct: me, street, toCall, high, everything } = hand;
+    const allIn = a > 0 ? a === everything : a === CALL && toCall > 0 && toCall === hand.stacks[me];
     const said = a === FOLD ? 'Folded' : a === CALL ? (toCall ? `Calls ${toCall}` : 'Checks') : high ? `Raises to ${a}` : `Bets ${a}`;
     hand.act(a);
     if (hand.street !== street && !hand.over) say.forEach((s, i) => { if (s !== 'Folded' && !s.startsWith('All in')) say[i] = ''; });

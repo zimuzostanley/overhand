@@ -19,6 +19,14 @@ describe('a hand', () => {
     expect(new Hand(deal([1, 39], 'As Ad Ks Kd')).showdown).toBe(true);
     expect(new Hand(deal([39, 2], 'As Ad Ks Kd')).toCall).toBe(1);
   });
+  it('never bets more than anyone could match', () => {
+    const h = new Hand(deal([60, 20], 'As Ad Ks Kd'));
+    expect([h.maxRaise, h.everything]).toEqual([20, 60]);
+    // An older hand with every chip bet comes out the same.
+    h.act(60).act(CALL);
+    expect(h.finalStacks()).toEqual([80, 0]);
+    expect(new Hand(deal([60, 20], 'As Ad Ks Kd')).act(6).act(20).canRaise).toBe(false);
+  });
   it('can be played with bigger blinds', () => {
     const h = new Hand({ ...deal([40, 40], 'As Ad Ks Kd'), blind: 4 });
     expect([h.pot, h.toCall, h.minRaise]).toEqual([6, 2, 8]);
