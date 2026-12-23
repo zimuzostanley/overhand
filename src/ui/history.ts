@@ -86,7 +86,7 @@ export function titleOf(r: Round): string {
 export const cardsOf = (r: Round): string => describeTwo(...handAt(r, 0).hole(YOU));
 
 /** Whether there's anything in it to look at: a good fold before the flop isn't. */
-export const worthListing = (p: Played): boolean => foldedOn(p) !== PREFLOP || mistakesIn(p).length > 0;
+export const worthListing = (p: Played): boolean => Object.keys(p.judged).length > 0 && (foldedOn(p) !== PREFLOP || mistakesIn(p).length > 0);
 
 /** The kind of mistake that has cost most lately, once it's a habit and not an accident. */
 export function worstHabit(): { readonly title: string; readonly lesson: string; readonly times: number; readonly cost: number } | undefined {

@@ -10,6 +10,8 @@ export interface Script {
   /** Yours first, then each player's, then the middle. */
   readonly cards: string;
   readonly actions: readonly Action[];
+  /** When not everyone starts with the same. */
+  readonly stacks?: readonly number[];
 }
 export interface Row {
   readonly label?: string;
@@ -25,7 +27,7 @@ export type Show =
   | { readonly run: true }
   | { readonly facts: readonly (readonly [string, string])[] }
   | { readonly deck: { readonly yours: string; readonly middle: string; readonly good: string } }
-  | { readonly table: Script; readonly at: number; readonly reveal?: boolean; readonly read?: number }
+  | { readonly table: Script; readonly at: number; readonly read?: number }
   | { readonly drill: DrillKind };
 export interface Step {
   readonly say: string;
@@ -47,6 +49,14 @@ export const FIRST_HAND: Script = {
   button: 0,
   cards: 'Ah Js 9c 8c Kd 4d 7s 2s Jd 8h 4c 2h 5d',
   actions: [FOLD, 6, CALL, FOLD, CALL, 8, CALL, CALL, 20, CALL, CALL, CALL],
+};
+/** Three players all in for different amounts, and the shortest wins. */
+export const SHORT_STACK: Script = {
+  players: ['robin', 'kit'],
+  button: 0,
+  stacks: [40, 100, 100],
+  cards: 'As Ad Kh Kc Qs Qd 9c 7d 4s 2h 3c',
+  actions: [40, 100, CALL],
 };
 /** The same bets from a careful player and from a wild one. */
 const pressure = (who: PlayerId): Script => ({
@@ -71,7 +81,7 @@ export const LESSONS: readonly Lesson[] = [
     about: 'The cards, and why the order is what it is',
     part: 'The game',
     steps: [
-      { show: { rows: [{ cards: 'As Ks Qs Js Ts' }, { cards: '9h 8h 7h 6h 5h' }, { cards: '4d 3d 2d' }] }, say: 'A deck has 52 cards: thirteen ranks in each of four suits. The two is lowest and the ace is highest. No suit beats another.' },
+      { show: { rows: [{ cards: 'As Ks Qs Js Ts' }, { cards: '9h 8h 7h 6h 5h' }, { cards: '4d 3d 2d' }] }, say: 'A deck has 52 cards: thirteen ranks in each of four suits. The two is lowest and the ace is highest, though it can also stand in for a one: ace, two, three, four, five is a straight. No suit beats another.' },
       { show: { order: true }, say: 'A poker hand is always five cards, and there are nine kinds. One idea puts them in order: the harder a hand is to get, the more it beats.' },
       { show: { dealing: true }, say: 'See for yourself. Deal a few thousand hands of five cards and watch how often each kind turns up.' },
       { say: 'Half of all hands are nothing: just a high card. Another 42% are one pair. So most of the time nobody has much, and a single pair is worth something. Poker is mostly about that.' },
@@ -108,8 +118,10 @@ export const LESSONS: readonly Lesson[] = [
       { show: { table: FIRST_HAND, at: 5 }, say: 'A new round of bets, starting left of the dealer. Nobody has bet yet, so Robin can check: stay in and pay nothing.' },
       { show: { table: FIRST_HAND, at: 7 }, say: 'You bet 8 with your pair of jacks, and Robin calls. Then comes a fourth card, the turn.' },
       { show: { table: FIRST_HAND, at: 10 }, say: 'Robin checks, you bet 20, Robin calls. The fifth and last card is the river.' },
-      { show: { table: FIRST_HAND, at: 12, reveal: true }, say: 'You both check, so the cards are turned over. Each player makes the best five from their own two and the five in the middle. Your jacks beat Robin’s eights, and you win the pot.' },
-      { say: 'There are two ways to win: have the best hand at the end, or be the only one who hasn’t folded. The second way is why poker isn’t only about cards.' },
+      { show: { table: FIRST_HAND, at: 12 }, say: 'You both check, so the cards are turned over. Each player makes the best five from their own two and the five in the middle. Your jacks beat Robin’s eights, so you win the pot of 70. Of that, 36 is profit: the other 34 was yours to begin with.' },
+      { show: { facts: [['Smallest bet', 'the big blind'], ['Smallest raise', 'as big as the last'], ['Biggest', 'all you have']] }, say: 'How much can you bet? This is “no-limit”, so anything up to all your chips. The smallest bet is the big blind, and a raise must go up by at least as much as the bet or raise before it.' },
+      { show: { table: SHORT_STACK, at: 3 }, say: 'If you can’t match a bet you don’t have to fold. You can go all in with what you have. But you can only win as much from each player as you put in yourself. Here you had 40, so your aces win 40 from each: a pot of 120. Robin and Kit played for the other 120 between them, in a side pot, and Robin’s kings won it.' },
+      { show: { table: FIRST_HAND, at: 4 }, say: 'There are two ways to win: have the best hand at the end, or be the only one who hasn’t folded. The second way is why poker isn’t only about cards.' },
     ],
   },
   {
@@ -131,7 +143,7 @@ export const LESSONS: readonly Lesson[] = [
         turn: { ask: 'And now, with a jack in the middle?', options: ['You', 'They do', 'You share it'], right: 2, nudge: 'Only five cards count. Does the seven get in?' },
       },
       { show: { drill: 'winner' }, say: 'Try a few. They’re dealt at random, so keep going until it feels easy.' },
-      { show: { table: FIRST_HAND, at: 12, reveal: true }, say: 'That’s every rule you need. Play some hands now: the lessons after this one make far more sense once you’ve been stuck a few times.' },
+      { show: { table: FIRST_HAND, at: 12 }, say: 'That’s every rule you need. Play some hands now: the lessons after this one make far more sense once you’ve been stuck a few times.' },
     ],
   },
   {
@@ -141,7 +153,7 @@ export const LESSONS: readonly Lesson[] = [
     part: 'Thinking it through',
     steps: [
       { show: { chart: true }, say: 'Every two-card start, as a grid: pairs on the diagonal, same suit above it, two suits below. The stronger the colour, the more often it wins. T is a ten. Tap one to see how it does.' },
-      { say: 'Against one random hand, a pair of aces wins 85% of the time. The worst start, seven-two in two suits, still wins 35%. No start is hopeless and none is safe. You’re choosing how often to be the favourite.' },
+      { say: 'Against one random hand, a pair of aces wins 85% of the time. Seven-two in two suits, about as bad as it gets, still wins 35%. No start is hopeless and none is safe. You’re choosing how often to be the favourite.' },
       { say: 'Now add players. Against five, aces drop to 49%. That’s still brilliant: one in six would be fair. But it shows why you raise with them. Fewer opponents, fewer ways to lose.' },
       { say: 'Cards that work together keep more of their value in a crowd. Two of one suit can make a flush, and neighbours can make a straight. Two suits far apart can only make pairs, and small ones.' },
       { say: 'Same suit helps less than people think: about 3 points in 100. It makes a good hand better. It doesn’t rescue a bad one.' },
@@ -154,7 +166,7 @@ export const LESSONS: readonly Lesson[] = [
     about: 'The seat matters as much as the cards',
     part: 'Thinking it through',
     steps: [
-      { show: { table: LAST_TO_ACT, at: 0 }, say: 'You’re the dealer here. Before the flop that puts you near the end. After it, you act last in every round.' },
+      { show: { table: LAST_TO_ACT, at: 0 }, say: 'You’re the dealer here. Before the flop only the two blinds act after you. From the flop on, you act last in every round.' },
       { show: { table: LAST_TO_ACT, at: 5 }, say: 'Robin called, you raised, Noor folded, and Alex and Robin called. King-nine of clubs isn’t great, but the seat makes up for some of that.' },
       { show: { table: LAST_TO_ACT, at: 7 }, say: 'Look what you know before you choose: Alex checked and Robin checked. Neither seems to love this flop. They had to decide knowing nothing about you.' },
       { say: 'You can bet, and often they’ll fold. Or you can check too, and see the next card for free. The player who goes first never gets that choice.' },
@@ -210,10 +222,10 @@ export const LESSONS: readonly Lesson[] = [
     steps: [
       { show: { table: CAREFUL, at: 0, read: 1 }, say: 'In films the hero knows the other player’s exact cards. Nobody can. What good players do is keep a list of everything it could be, and cross things off. At the start Noor’s list has 1,225 hands on it.' },
       { show: { table: CAREFUL, at: 1, read: 1 }, say: 'Noor raises. Noor is careful, so most weak hands come off the list. See how it moves towards pairs and high cards.' },
-      { show: { table: CAREFUL, at: 4, read: 1 }, say: 'Your tens are higher than anything on this flop. Noor bets 8. High cards that missed might still do that, so the list hasn’t changed much. You call.' },
+      { show: { table: CAREFUL, at: 4, read: 1 }, say: 'Your tens are higher than anything on this flop. Noor bets 8. Noor doesn’t often bet with nothing, so most of what’s left is a pair, and usually a smaller one than yours. You call.' },
       { show: { table: CAREFUL, at: 7, read: 1 }, say: 'A jack comes and Noor bets again, 20 this time. Bluffing twice takes nerve, and Noor doesn’t do it often. The hands that beat you are growing.' },
       { show: { table: CAREFUL, at: 10, read: 1 }, say: 'Then 60 on the river. Your hand hasn’t changed since the start, but the list has. Noor now beats you more often than not. Tens that looked great have become a hard decision.' },
-      { show: { table: WILD, at: 10, read: 1 }, say: 'The same cards and the same bets, but from Kit, who bets with anything. Now there’s much more nothing on the list. The bet is the same. What it means depends on who makes it.' },
+      { show: { table: WILD, at: 10, read: 1 }, say: 'The same cards and the same bets, but from Kit, who bets with anything. Now nearly a third of the list is nothing at all. The bet is the same. What it means depends on who makes it.' },
       { say: 'So watch the hands you’re not in. Who folds a lot? Who shows up with nothing? You can tap a player at the table to see how they play.' },
     ],
   },
@@ -269,13 +281,15 @@ export const LESSONS: readonly Lesson[] = [
     about: 'Manners, and what the films get wrong',
     part: 'Playing people',
     steps: [
-      { show: { table: FIRST_HAND, at: 0 }, say: 'Before you sit down, ask three things. What are the blinds? How much does everyone buy in for? Can you buy in again? Then bring an amount you’d happily spend on a night out, and stop there.' },
-      { say: 'Wait for your turn, even to fold. If you fold early, everyone still to act learns something for free.' },
-      { say: '“I call your twenty… and raise you fifty.” Great in a film, not allowed at a table. Say “raise” first, or put all the chips in at once. If you call and then reach for more, it counts as a call.' },
-      { say: 'Put chips in front of you, not into the pile, so everyone can count them. You can only use what was on the table when the hand began. Nobody bets a watch or a car.' },
-      { say: 'Don’t say what you folded while others are still playing. Don’t show your cards to someone still in. When it’s over, turn both cards up and let the table read them: you may have more than you think.' },
-      { say: 'Forget about spotting twitches. What people bet tells you far more than their faces do. And your own best disguise is simple: take about the same time over every decision.' },
-      { say: 'On the night: fold a lot, play more when you act last, bet your good hands, and don’t bluff people who never fold. That’s enough to do well at most kitchen tables. Have fun.' },
+      { show: { facts: [['The blinds', 'ask'], ['The buy-in', 'ask'], ['Buying in again', 'ask']] }, say: 'Before you sit down, ask three things. What are the blinds? How much does everyone buy in for? Can you buy in again? Then bring an amount you’d happily spend on a night out, and stop there.' },
+      { show: { facts: [['Fold in turn', 'yes'], ['Fold early', 'no']] }, say: 'Wait for your turn, even to fold. If you fold early, everyone still to act learns something for free.' },
+      { show: { facts: [['“Raise to fifty”', 'yes'], ['“Call… and raise”', 'no']] }, say: '“I call your twenty… and raise you fifty.” Great in a film, not allowed at a table. Say “raise” and the amount first, or move the whole raise forward in one go. If you call and then reach for more, it counts as a call.' },
+      { show: { facts: [['Chips in front of you', 'yes'], ['Chips on the pile', 'no']] }, say: 'Put chips in front of you, not into the pile, so everyone can count them. You can only use what was on the table when the hand began. Nobody bets a watch or a car.' },
+      { show: { facts: [['Each player', '2 cards'], ['Flop', '3'], ['Turn', '1'], ['River', '1']] }, say: 'At home the deal goes round, so it will be your job. Shuffle, and let the player on your right cut. Deal one card at a time, starting on your left, until everyone has two. Before the flop, the turn and the river, put the top card aside face down. It’s called burning, and it’s there to stop cheating.' },
+      { show: { facts: [['Last to bet or raise', 'shows first'], ['Beaten?', 'you may just fold']] }, say: 'At the end, whoever bet or raised last on the river shows first. If nobody bet, start on the dealer’s left. If you can see you’re beaten, you can give up your cards without showing them.' },
+      { show: { facts: [['Turn up both cards', 'yes'], ['Say what you folded', 'no']] }, say: 'Don’t say what you folded while others are still playing. Don’t show your cards to someone still in. When it’s over, turn both cards up and let the table read them: you may have more than you think.' },
+      { show: { facts: [['What they bet', 'watch'], ['Their face', 'ignore']] }, say: 'Forget about spotting twitches. What people bet tells you far more than their faces do. And your own best disguise is simple: take about the same time over every decision.' },
+      { show: { facts: [['Weak cards', 'fold'], ['Good hands', 'bet'], ['Never folds?', 'don’t bluff']] }, say: 'On the night: fold a lot, play more when you act last, bet your good hands, and don’t bluff people who never fold. That’s enough to do well at most kitchen tables. Have fun.' },
     ],
   },
 ];

@@ -96,7 +96,9 @@ export function lean(spot: Spot, style: Style, rank: number, outs: number, out: 
       raise = value + (1 - value) * Math.min(0.9, nothing);
     } else {
       const price = spot.toCall / (spot.pot + spot.toCall);
-      fold = 1 - above(worth, 1.85 * price - 0.06 + 0.04 * spot.street - style.sticky, 0.05);
+      // People need more to call a bet that hurts than one that merely has the same price.
+      const hurt = Math.min(1, spot.toCall / 100) * (0.22 - style.sticky * 0.6);
+      fold = 1 - above(worth, Math.min(0.97, 1.85 * price - 0.06 + 0.04 * spot.street - style.sticky + hurt), 0.04);
       raise = above(made, 0.93, 0.02) * (0.2 + 0.7 * style.bold) + style.bluff * 0.3 * (draw + 0.1);
     }
   }

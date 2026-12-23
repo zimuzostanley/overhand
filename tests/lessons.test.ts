@@ -3,13 +3,13 @@ import { comboOf, parse, without, FIRST, SECOND, COMBOS } from '../src/core/card
 import { kindOf, score } from '../src/core/evaluate.ts';
 import { makeDrill } from '../src/core/drills.ts';
 import { BUY_IN, replay, type Start } from '../src/core/hand.ts';
-import { CAREFUL, FIRST_HAND, LAST_TO_ACT, LESSONS, WILD, type Script } from '../src/core/lessons.ts';
+import { CAREFUL, FIRST_HAND, LAST_TO_ACT, LESSONS, SHORT_STACK, WILD, type Script } from '../src/core/lessons.ts';
 import { PLAYERS } from '../src/core/players.ts';
 import { aheadOf, groupsOf, readTable } from '../src/core/reads.ts';
 import { seeded } from '../src/core/random.ts';
 import { STARTING } from '../src/core/strength.ts';
 
-const startOf = (s: Script): Start => ({ stacks: [BUY_IN, ...s.players.map(() => BUY_IN)], button: s.button, cards: parse(s.cards) });
+const startOf = (s: Script): Start => ({ stacks: s.stacks ?? [BUY_IN, ...s.players.map(() => BUY_IN)], button: s.button, cards: parse(s.cards) });
 const wins = (a: string, b: string, board = '') => Math.sign(score(parse(`${a} ${board}`)) - score(parse(`${b} ${board}`)));
 
 describe('lessons', () => {
@@ -43,7 +43,12 @@ describe('lessons', () => {
     const h = replay(startOf(LAST_TO_ACT), LAST_TO_ACT.actions.slice(0, 7));
     expect([h.toAct, h.street, h.toCall]).toEqual([0, 1, 0]);
   });
+  it('splits the pots the way the all-in lesson says', () => {
+    const h = replay(startOf(SHORT_STACK), SHORT_STACK.actions);
+    expect(h.pots()).toEqual([{ amount: 120, winners: [0] }, { amount: 120, winners: [1] }]);
+  });
   it('names the right winners', () => {
+    expect(kindOf(score(parse('As 2d 3h 4c 5s')))).toBe(4);
     expect(wins('9s 9d 9h 4c 4s', 'Ac Qc Tc 6c 2c')).toBe(1);
     expect(wins('Ks Kd 7h 4c 2s', '9s 9d Ah Qc Js')).toBe(1);
     expect(wins('Ks Kd Ah 7c 4s', 'Kh Kc Qd Js 9s')).toBe(1);
@@ -102,6 +107,9 @@ describe('lessons', () => {
     expect(careful[3]!.ahead).toBeGreaterThan(careful[2]!.ahead);
     expect(careful[4]!.ahead).toBeGreaterThan(0.5);
     expect(wild.groups.at(-1)!).toBeGreaterThan(careful[4]!.groups.at(-1)! + 0.1);
+    expect(wild.groups.at(-1)!).toBeCloseTo(0.31, 1);
+    expect(careful[2]!.groups[1]!).toBeGreaterThan(0.6);
+    expect(careful[2]!.ahead).toBeLessThan(0.5);
   });
 });
 

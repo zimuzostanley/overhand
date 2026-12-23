@@ -25,3 +25,9 @@ export function choice<T extends string>(label: string, options: readonly (reado
 export const row = (href: string, title: Child, sub: Child, end?: Child): HTMLElement =>
   h('a', { class: 'row', href }, h('span', { class: 'row-text' }, h('span', { class: 'row-title' }, title), h('span', { class: 'row-sub' }, sub)), end ?? icon('forward'));
 
+
+/** On a small screen an answer can land out of sight. Bring its first line to the middle. */
+export const showAnswer = (): void => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  requestAnimationFrame(() => document.querySelector('.answer')?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }));
+};

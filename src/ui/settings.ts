@@ -11,6 +11,8 @@ export interface Session {
   readonly stacks: readonly number[];
   readonly button: number;
   readonly count: number;
+  /** Chips you've paid for since sitting down. */
+  readonly bought: number;
   /** The hand being played, kept so closing the app doesn't fold it. */
   readonly round: Round;
 }

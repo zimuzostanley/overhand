@@ -74,7 +74,7 @@ test('help explains the choice in front of you', async ({ page }) => {
   await page.goto('/#table');
   await acts(page).first().waitFor({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Hint' }).click();
-  await expect(page.getByText(/^Against what they could have, you win about/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/^If everyone stayed to the end you’d win about/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Show me' }).click();
   await expect(page.locator('.caption .good')).toBeVisible();
 });
@@ -113,6 +113,20 @@ test('raising: pick a size, change your mind, then bet it', async ({ page }) => 
   await expect(page.locator('.sizer')).toHaveCount(0);
 });
 
+test('the answer comes into view on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto('/#options');
+  await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '6' }).click();
+  await page.goto('/#table');
+  await acts(page).first().waitFor({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Show me' }).click();
+  await page.locator('.caption.answer').waitFor({ timeout: 15_000 });
+  await page.waitForTimeout(700);
+  const [answer, bar] = [await page.locator('.caption.answer').boundingBox(), await page.locator('.study-bar').boundingBox()];
+  expect(answer!.y).toBeGreaterThan(0);
+  expect(answer!.y + answer!.height).toBeLessThan(bar!.y);
+});
+
 test('every size of table fits the screen', async ({ page }) => {
   for (const seats of ['2', '4', '6']) {
     await page.goto('/#options');
@@ -121,5 +135,23 @@ test('every size of table fits the screen', async ({ page }) => {
     await acts(page).first().or(next(page)).first().waitFor({ timeout: 20_000 });
     await expect(page.locator('.seat')).toHaveCount(Number(seats));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
+test('every seat in every lesson can be seen', async ({ page }) => {
+  for (const id of ['hand', 'position', 'reads']) {
+    await page.goto(`/#lesson-${id}`);
+    for (let i = 0; i < 14; i++) {
+      const boxes = await page.locator('.felt .seat').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((b) => [b.left, b.right, b.top, b.bottom] as const));
+      boxes.forEach((a, k) => {
+        expect(a[1] - a[0], `${id} ${i}`).toBeGreaterThan(90);
+        for (const b of boxes.slice(k + 1)) expect(a[0] < b[1] - 1 && b[0] < a[1] - 1 && a[2] < b[3] - 1 && b[2] < a[3] - 1, `${id} ${i} overlaps`).toBe(false);
+      });
+      const show = page.getByRole('button', { name: 'Show me' });
+      if (await show.count()) await show.click();
+      const go = page.getByRole('button', { name: 'Next', exact: true });
+      if (!(await go.count())) break;
+      await go.click();
+    }
   }
 });

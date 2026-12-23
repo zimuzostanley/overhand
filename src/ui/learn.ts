@@ -15,7 +15,7 @@ import { felt } from './felt.ts';
 import { handAt, type Round } from './history.ts';
 import { orderList } from './order.ts';
 import { change, settings } from './settings.ts';
-import { choice, iconButton, iconLink, primary, quiet, row } from './widgets.ts';
+import { choice, iconButton, iconLink, primary, quiet, row, showAnswer } from './widgets.ts';
 
 export const lessonStep = (id: string): number => settings().lessons[id] ?? 0;
 export const finished = (l: Lesson): boolean => lessonStep(l.id) >= l.steps.length - 1;
@@ -27,7 +27,7 @@ export function learnScreen(): Child {
   return h('div', { class: 'page' }, h('div', { class: 'page-head' }, h('h1', null, 'Learn')), h('div', { class: 'columns' }, parts.map((part) => h('section', null, h('h2', { class: 'part' }, part), LESSONS.filter((l) => l.part === part).map((l) => row(`#lesson-${l.id}`, l.title, () => lessonNote(l)))))));
 }
 
-const roundOf = (s: Script, at: number): Round => ({ id: 'lesson', players: s.players, start: { stacks: [BUY_IN, ...s.players.map(() => BUY_IN)], button: s.button, cards: parse(s.cards) }, actions: s.actions.slice(0, at) });
+const roundOf = (s: Script, at: number): Round => ({ id: 'lesson', players: s.players, start: { stacks: s.stacks ?? [BUY_IN, ...s.players.map(() => BUY_IN)], button: s.button, cards: parse(s.cards) }, actions: s.actions.slice(0, at) });
 
 /** Deal thousands of hands and see what turns up. */
 function dealing(): Child {
@@ -116,7 +116,7 @@ function look(show: Show): Child {
     const seen = [...parse(yours), ...parse(middle)];
     return h('div', { class: 'felt rows' }, h('div', { class: 'pair' }, h('div', null, label('Yours'), cardRow(parse(yours))), h('div', null, label('In the middle'), cardRow(parse(middle)))), deckGrid(seen, (c) => (outs.includes(c) ? 'helps' : undefined), outs.length ? `${outs.length} cards help` : `${without(seen).length} cards you can’t see`));
   }
-  if ('table' in show) return felt({ round: roundOf(show.table, show.at), reveal: show.reveal ?? false });
+  if ('table' in show) return felt({ round: roundOf(show.table, show.at) });
   return null;
 }
 
@@ -171,6 +171,10 @@ export function lessonScreen(id: string): Child {
     const seen = settings.peek().lessons[id] ?? 0;
     if (next > seen) change({ lessons: { ...settings.peek().lessons, [id]: next } });
   };
+  const solve = () => {
+    solved.set(true);
+    showAnswer();
+  };
   const last = () => at() === steps.length - 1;
   const forward = () => (turn() ? solved.set(true) : to(at() + 1));
   const onKey = (e: KeyboardEvent) => {
@@ -202,13 +206,13 @@ export function lessonScreen(id: string): Child {
       const { q, answer } = d;
       return h('div', { class: 'stack' }, h('p', { class: 'muted' }, step().say), () => {
         const a = answer();
-        if (a === undefined) return [h('h2', null, q.board ? q.ask : 'Fold or call?'), options(q.options, (i) => answer.set(i))];
-        return [h('h2', { class: a === q.right ? 'good' : 'bad' }, a === q.right ? `Yes: ${q.options[q.right]?.toLowerCase()}` : `No: ${q.options[q.right]?.toLowerCase()}`), h('p', { 'aria-live': 'polite' }, q.why), h('div', { class: 'actions' }, quiet('retry', 'Another one', () => again.set(again.peek() + 1)))];
+        if (a === undefined) return [h('h2', null, q.board ? q.ask : 'Fold or call?'), options(q.options, (i) => { answer.set(i); showAnswer(); })];
+        return [h('h2', { class: a === q.right ? 'good answer' : 'bad answer' }, a === q.right ? `Yes: ${q.options[q.right]?.toLowerCase()}` : `No: ${q.options[q.right]?.toLowerCase()}`), h('p', { 'aria-live': 'polite' }, q.why), h('div', { class: 'actions' }, quiet('retry', 'Another one', () => again.set(again.peek() + 1)))];
       });
     }
     const t = turn();
-    if (t) return h('div', { class: 'stack' }, h('h2', null, t.ask), options(t.options, (i) => (i === t.right ? solved.set(true) : nudge.set(`Not ${(t.options[i] as string).replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}. ${t.nudge}`))), h('p', { 'aria-live': 'polite' }, nudge), h('div', { class: 'actions' }, quiet('show', 'Show me', () => solved.set(true))));
-    return h('div', { class: 'stack', 'aria-live': 'polite' }, step().turn ? h('h2', { class: 'good' }, step().turn?.options[step().turn?.right ?? 0]) : null, h('p', { class: 'say' }, step().say), readSoFar(show()));
+    if (t) return h('div', { class: 'stack' }, h('h2', null, t.ask), options(t.options, (i) => (i === t.right ? solve() : nudge.set(`Not ${(t.options[i] as string).replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}. ${t.nudge}`))), h('p', { 'aria-live': 'polite' }, nudge), h('div', { class: 'actions' }, quiet('show', 'Show me', solve)));
+    return h('div', { class: 'stack', 'aria-live': 'polite' }, step().turn ? h('h2', { class: 'good answer' }, step().turn?.options[step().turn?.right ?? 0]) : null, h('p', { class: 'say' }, step().say), readSoFar(show()));
   };
 
   const after = untracked(() => LESSONS[LESSONS.indexOf(lesson) + 1]);

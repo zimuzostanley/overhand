@@ -2,7 +2,7 @@
 // times, with cards that fit what the others have done, and plays each choice
 // to the end against how these players really play.
 import { COMBOS, comboOf, DECK, FIRST, SECOND, without, type Card } from './cards.ts';
-import { CALL, FOLD, FLOP, Hand, PREFLOP, RIVER, replay, TURN, type Action, type Start } from './hand.ts';
+import { BIG_BLIND, CALL, FOLD, FLOP, Hand, PREFLOP, RIVER, replay, TURN, type Action, type Start } from './hand.ts';
 import { decide, STEADY, type Style } from './players.ts';
 import { groupsOf, readTable, type Group, type Read } from './reads.ts';
 import { draw, seeded, type Random } from './random.ts';
@@ -22,19 +22,23 @@ export interface Option {
 
 export interface Judgement {
   readonly options: readonly Option[];
+  /** The one to recommend: worth the most, or as good as that and simpler. */
+  readonly best: Action;
   /** Chance of winning if everyone stayed to the end. Shared pots count in part. */
   readonly chance: number;
   /** Share of the final pot you must pay to call: win more often than this and a call pays. */
   readonly price: number;
   readonly toCall: number;
   readonly pot: number;
+  /** Players still in, counting you. */
+  readonly players: number;
   readonly reads: readonly { readonly seat: number; readonly groups: readonly Group[] }[];
   /** For the flop and turn: how far each unseen next card moves your chance. */
   readonly next?: readonly { readonly card: Card; readonly change: number }[];
 }
 
-const DEALS = 6000;
-const RUNOUTS = 120;
+const DEALS = 8000;
+const RUNOUTS = 400;
 
 /** Picks holdings as often as a read says they come up. */
 function sampler(read: Read): (random: Random) => number {
@@ -60,7 +64,7 @@ export function choices(hand: Hand): Action[] {
   const { minRaise, maxRaise } = hand;
   const fit = (to: number) => Math.max(minRaise, Math.min(maxRaise, Math.round(to)));
   const sizes = hand.street === PREFLOP
-    ? [hand.high * 3 + Math.max(0, hand.pot - hand.high - 3)]
+    ? hand.high > BIG_BLIND ? [hand.high * 3 + Math.max(0, hand.pot - hand.high - 3)] : [6 + hand.pot - 3, 10 + hand.pot - 3]
     : hand.high > 0 ? [hand.high * 3] : [hand.pot / 2, hand.pot];
   const raises = new Set(sizes.map(fit).map((to) => (to > maxRaise * 0.65 ? maxRaise : to)));
   if (maxRaise <= hand.pot * 1.5 + hand.high) raises.add(maxRaise);
@@ -68,6 +72,8 @@ export function choices(hand: Hand): Action[] {
 }
 
 interface Deal {
+  /** Which run of middle cards it belongs to. */
+  readonly run: number;
   readonly cards: Card[];
   readonly tables: readonly Strengths[];
   readonly seed: number;
@@ -79,9 +85,9 @@ function deals(hand: Hand, me: number, reads: readonly (Read | undefined)[], ran
   const board = hand.board;
   const pick = reads.map((r) => r && sampler(r));
   const out: Deal[] = [];
-  const runouts = hand.street === RIVER ? 1 : RUNOUTS;
+  const runouts = hand.street === RIVER ? 1 : hand.street === TURN ? unseen.length : RUNOUTS;
   for (let r = 0; r < runouts; r++) {
-    const rest = draw(unseen, 5 - board.length, random);
+    const rest = hand.street === TURN ? [unseen[r] as Card] : draw(unseen, 5 - board.length, random);
     const middle = [...board, ...rest];
     const tables = [3, 4, 5].map((n) => (n < board.length ? undefined : strengths(middle.slice(0, n)))) as Strengths[];
     for (let k = 0; k < DEALS / runouts; k++) {
@@ -109,7 +115,7 @@ function deals(hand: Hand, me: number, reads: readonly (Read | undefined)[], ran
         cards[seat * 2 + 1] = SECOND[i] as number;
         used[FIRST[i] as number] = used[SECOND[i] as number] = 1;
       }
-      if (fits) out.push({ cards: [...cards, ...middle], tables, seed: Math.floor(random() * 2 ** 32) });
+      if (fits) out.push({ run: runouts === 1 ? out.length : r, cards: [...cards, ...middle], tables, seed: Math.floor(random() * 2 ** 32) });
     }
   }
   return out;
@@ -136,7 +142,8 @@ export interface Question {
 export function judge({ start, actions, styles, also }: Question): Judgement {
   const hand = replay(start, actions);
   const me = hand.toAct;
-  const random = seeded(actions.length * 7919 + start.cards.reduce((a, c) => (a * 31 + c) | 0, 7));
+  // Only what you can see goes in: the cards still hidden mustn't sway the answer.
+  const random = seeded([...hand.hole(me), ...hand.board, start.button, ...actions].reduce((a, c) => (a * 31 + c) | 0, 7));
   const reads = readTable(start, actions, styles, me);
   const all = deals(hand, me, reads, random);
   const before = hand.stacks[me] as number;
@@ -173,17 +180,24 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
         gains[i] = (h.finalStacks(h.live > 1 ? scoresOf(h, d) : undefined)[me] as number) - before;
       });
     }
-    const worth = gains.reduce((a, b) => a + b, 0) / all.length;
+    const average = gains.reduce((a, b) => a + b, 0) / all.length;
+    // After a check you can always fold, so it can't be worth less than nothing.
+    const worth = action === CALL && !hand.toCall ? Math.max(0, average) : average;
     return { action, gains, worth, ...(action > 0 ? { folds: folds / all.length, called: called ? calledShare / called : 0 } : {}) };
   });
 
-  const best = results.reduce((a, b) => (b.worth > a.worth ? b : a));
+  const top = results.reduce((a, b) => (b.worth > a.worth ? b : a));
   const options = results.map(({ gains, ...o }): Option => {
+    // Deals that share their middle cards rise and fall together, so they count as one.
+    const runs = new Map<number, number>();
+    const gap = top.gains.reduce((a, g, i) => a + g - (gains[i] as number), 0) / gains.length;
+    all.forEach((d, i) => runs.set(d.run, (runs.get(d.run) ?? 0) + (top.gains[i] as number) - (gains[i] as number) - gap));
     let sum = 0;
-    const gap = best.worth - o.worth;
-    for (let i = 0; i < gains.length; i++) sum += ((best.gains[i] as number) - (gains[i] as number) - gap) ** 2;
+    for (const x of runs.values()) sum += x * x;
     return { ...o, doubt: Math.sqrt(sum) / gains.length };
   });
+
+  const best = recommend(options, hand);
 
   let chance = 0;
   const showsNext = hand.street === FLOP || hand.street === TURN;
@@ -198,10 +212,12 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
   }
   return {
     options,
+    best,
     chance,
     price: toCall / (pot + toCall),
     toCall,
     pot,
+    players: hand.live,
     reads: reads.flatMap((r, seat) => (r && spoken.has(seat) ? [{ seat, groups: groupsOf(r, hand.board) }] : [])),
     ...(showsNext ? { next: nextCards(hand, me, reads, random) } : {}),
   };
@@ -241,11 +257,28 @@ function nextCards(hand: Hand, me: number, reads: readonly (Read | undefined)[],
   return after.map(({ card, chance }) => ({ card, change: chance - usual }));
 }
 
+/**
+ * When two choices are as good as each other, a beginner is better off with the
+ * plainer one: fold before the flop, raise rather than limp in, and after the
+ * flop whatever puts less at risk.
+ */
+function recommend(options: readonly Option[], hand: Hand): Action {
+  const top = Math.max(...options.map((o) => o.worth));
+  const close = options.filter((o) => top - o.worth <= Math.max(0.5, Math.min(3, 1.5 * o.doubt)));
+  const opening = hand.street === PREFLOP && hand.high === BIG_BLIND;
+  const has = (test: (a: Action) => boolean) => close.filter((o) => test(o.action)).sort((a, b) => a.action - b.action)[0]?.action;
+  // With strong cards, raising first in is right even when a trap would do as well against this table.
+  const raise = opening ? options.filter((o) => o.action > 0 && top - o.worth <= Math.max(0.5, top * 0.2)).sort((a, b) => b.worth - a.worth)[0]?.action : has((a) => a > 0);
+  return has((a) => a === FOLD) ?? (opening ? raise : undefined) ?? has((a) => a === CALL) ?? raise ?? CALL;
+}
+
 /** The option that was taken, and what it cost next to the best one. */
 export function verdict(j: Judgement, action: Action): { readonly best: Option; readonly taken: Option; readonly cost: number; readonly mistake: boolean } {
-  const best = j.options.reduce((a, b) => (b.worth > a.worth ? b : a));
+  const best = j.options.find((o) => o.action === j.best) as Option;
   const taken = j.options.find((o) => o.action === action) ?? best;
-  const cost = best.worth - taken.worth;
+  const cost = Math.max(0, best.worth - taken.worth);
+  // A raise of another size has to miss by a lot: raising was the point.
+  const size = best.action > 0 && taken.action > 0 ? best.worth * 0.25 : 0;
   // Only call it a mistake when it's both sizeable and beyond doubt.
-  return { best, taken, cost, mistake: cost > Math.max(0.6, (j.pot + j.toCall) * 0.07) && cost > 3 * taken.doubt };
+  return { best, taken, cost, mistake: cost > Math.max(0.6, size, Math.min(6, (j.pot + j.toCall) * 0.07)) && cost > 3 * taken.doubt };
 }

@@ -8,8 +8,8 @@ import { felt } from './felt.ts';
 import { cardsOf, handAt, hands, keep, mistakesIn, playerAt, titleOf, worstHabit, worthListing, YOU, type Played } from './history.ts';
 import { helpCards, readBars, worths } from './insight.ts';
 import { LESSONS } from '../core/lessons.ts';
-import { holding, outcome, priceLine } from './play.ts';
-import { iconButton, iconLink, primary, quiet, row } from './widgets.ts';
+import { details, holding, outcome, priceLine } from './play.ts';
+import { iconButton, iconLink, primary, quiet, row, showAnswer } from './widgets.ts';
 
 const mistakesText = (n: number): string => (n === 0 ? 'Played well' : n === 1 ? '1 mistake to go through' : `${n} mistakes to go through`);
 
@@ -28,7 +28,7 @@ export function handsScreen(): Child {
     const habit = worstHabit();
     return [
       habit ? h('div', { class: 'habit' }, row(`#lesson-${habit.lesson}`, `Costs you most: ${habit.title.toLowerCase()}`, `${habit.times} times lately, about ${habit.cost} chips. There’s a lesson on it.`)) : null,
-      h('p', { class: 'page-status' }, `${count} ${count === 1 ? 'hand' : 'hands'} played.${list.length < count ? ' Good folds before the flop aren’t listed.' : ''}`),
+      h('p', { class: 'page-status' }, `${count} ${count === 1 ? 'hand' : 'hands'} played.${list.length < count ? ' Hands with nothing to look back at aren’t listed.' : ''}`),
       list.slice(0, shown()).map(handRow),
       list.length > shown() ? h('div', { class: 'actions' }, quiet('retry', 'Show older hands', () => shown.set(shown.peek() + 40))) : null,
     ];
@@ -56,6 +56,7 @@ export function reviewScreen(id: string): Child {
   const solve = () => {
     const all = new Set([...solved.peek(), at.peek()]);
     solved.set(all);
+    showAnswer();
     if (!p.looked && mistakes.every((m) => all.has(m.at))) keep({ ...p, looked: true });
   };
   const upcoming = () => mistakes.find((m) => m.at > at());
@@ -70,7 +71,7 @@ export function reviewScreen(id: string): Child {
   const panel = (): Child => {
     const i = at();
     const hand = handAt(p, i);
-    if (i === end) return h('div', { class: 'stack' }, h('h2', null, outcome(p)), h('p', null, mistakes.length ? 'That’s the hand. The result doesn’t change what the choices were worth.' : 'That’s the hand, and you played it well.'));
+    if (i === end) return h('div', { class: 'stack' }, h('h2', null, outcome(p)), h('p', { class: 'muted' }, details(p).join(' ')), h('p', null, mistakes.length ? 'That’s the hand. The result doesn’t change what the choices were worth.' : 'That’s the hand, and you played it well.'));
     const action = p.actions[i] as Action;
     const name = hand.toAct === YOU ? undefined : playerAt(p, hand.toAct).name;
     const done = actionDone(hand, action, name);
@@ -89,7 +90,7 @@ export function reviewScreen(id: string): Child {
     return h(
       'div',
       { class: 'stack', 'aria-live': 'polite' },
-      h('div', { class: 'caption' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : 'close to the best')),
+      h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : 'close to the best')),
       h('p', { class: 'muted' }, `You had ${holding(hand)}.`),
       why(hand, j).map((t) => h('p', null, t)),
       worths(hand, j, action),

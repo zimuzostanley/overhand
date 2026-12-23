@@ -113,6 +113,21 @@ export function describe(s: number): string {
   }
 }
 
+/** Whether the pair or better is lying in the middle, with nothing of yours in it. */
+export function everyones(s: number, hole: readonly Card[]): boolean {
+  const kind = kindOf(s);
+  if (![1, 2, 3, 7].includes(kind)) return false;
+  const key = kind === 2 ? [rankAt(s, 0), rankAt(s, 1)] : [rankAt(s, 0)];
+  return !hole.some((c) => key.includes(rankOf(c)));
+}
+
+/** The side card that separates two hands of the same words: "queen", or nothing. */
+export function kicker(better: number, worse: number): string | undefined {
+  if (better <= worse || describe(better) !== describe(worse)) return undefined;
+  for (let p = 0; p < 5; p++) if (rankAt(better, p) !== rankAt(worse, p)) return rankName(rankAt(better, p));
+  return undefined;
+}
+
 /** Two cards before the flop, in words. */
 export function describeTwo(a: Card, b: Card): string {
   const [hi, lo] = [Math.max(rankOf(a), rankOf(b)), Math.min(rankOf(a), rankOf(b))];

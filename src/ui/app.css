@@ -133,6 +133,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .felt { width: 100%; padding: var(--s3); background: var(--felt); color: var(--felt-text); display: grid; gap: var(--s3); container-type: inline-size; }
 .felt-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); align-items: center; }
 .seats2 .felt-top { grid-template-areas: '. top1 pot'; }
+.seats3 .felt-top { grid-template-areas: 'top1 pot top2'; }
 .seats4 .felt-top { grid-template-areas: 'top1 top2 top3' 'pot pot pot'; }
 .seats6 .felt-top { grid-template-areas: 'top1 top2 top3' 'left pot right'; }
 .pot { grid-area: pot; display: flex; align-items: baseline; justify-content: center; gap: var(--s2); font: var(--small); }
@@ -265,3 +266,13 @@ h3 { margin: 0; font: var(--strong); }
   .meter { transition: background-size 0.3s; }
   @keyframes dealt { from { opacity: 0; transform: translateY(-14px); } }
 }
+
+/* A short phone: give the words more of the screen. */
+@media (max-width: 899px) and (max-height: 760px) and (orientation: portrait) {
+  .felt { gap: var(--s2); padding: var(--s2) var(--s3); }
+  .middle .card, .seat.you .card { --w: min(12.5cqw, 84px); }
+  .seat { min-height: 62px; padding-block: 3px; }
+  .seat.you { padding-block: 6px; }
+  .felt.rows { min-height: 240px; gap: var(--s3); }
+}
+.lines.bars dt { max-width: 190px; }

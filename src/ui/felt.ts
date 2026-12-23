@@ -22,6 +22,13 @@ function statuses(r: Round): string[] {
   return say;
 }
 
+/** Chips a winner takes from the pot, without any that were only handed back. */
+export function wonBy(hand: Hand, seat: number): number {
+  const paid = hand.paid[seat] as number;
+  const back = paid === Math.max(...hand.paid) ? hand.unmatched : 0;
+  return (hand.finalStacks()[seat] as number) - (hand.stacks[seat] as number) - back;
+}
+
 export interface FeltView {
   readonly round: Round;
   /** Turn everyone's cards up. */
@@ -49,7 +56,7 @@ export function felt({ round, reveal = false, fresh = 0 }: FeltView, tap?: (seat
     const lit = best && !out ? (winners.has(i) ? best : []) : undefined;
     const cards = !open ? (out ? null : h('span', { class: 'cards' }, cardBack(), cardBack())) : cardRow(hand.hole(i), lit);
     const name = you ? 'You' : playerAt(round, i).name;
-    const status = winners.has(i) ? `Wins ${(final[i] as number) - (round.start.stacks[i] as number)}` : say[i];
+    const status = winners.has(i) ? `Wins ${wonBy(hand, i)}` : say[i];
     const text = h('span', { class: 'seat-text' }, h('span', { class: 'seat-name' }, name, i === hand.button ? h('i', { class: 'dealer', title: 'Dealer', 'aria-label': 'Dealer' }, 'D') : null), h('span', { class: 'seat-chips' }, String(final[i])), h('span', { class: 'seat-say' }, status || '\u00a0'));
     const cls = ['seat', you ? 'you' : '', out ? 'out' : '', hand.toAct === i ? 'acting' : '', winners.has(i) ? 'won' : ''].filter(Boolean).join(' ');
     const style = you ? undefined : `grid-area:${place(i, hand.size - 1)}`;
@@ -59,7 +66,7 @@ export function felt({ round, reveal = false, fresh = 0 }: FeltView, tap?: (seat
   return h(
     'div',
     { class: `felt seats${hand.size}` },
-    h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : seat(i))), h('div', { class: 'pot' }, h('span', null, 'Pot'), h('b', null, String(hand.pot)))),
+    h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : seat(i))), h('div', { class: 'pot' }, h('span', null, 'Pot'), h('b', null, String(hand.pot - hand.unmatched)))),
     h('div', { class: 'middle', 'aria-label': hand.street === PREFLOP ? 'No cards in the middle yet' : 'In the middle' }, [...cardRow(board, hand.street === OVER && best ? best : undefined, fresh).childNodes], Array.from({ length: 5 - board.length }, cardSpace)),
     seat(YOU),
   );

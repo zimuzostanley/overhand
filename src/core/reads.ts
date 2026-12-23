@@ -81,16 +81,25 @@ export function groupsOf(read: Read, board: readonly Card[]): Group[] {
     });
   }
   const { outs } = strengths(board);
+  const more = board.length < 5;
   // A pair lying in the middle belongs to everyone, so it doesn't count as theirs.
-  const shared = board.length === 5 ? kindOf(score(board)) : new Set(board.map(rankOf)).size < board.length ? 1 : 0;
-  const names = ['Two pair or better', 'A pair', ...(board.length < 5 ? ['A draw'] : []), 'Nothing yet'];
-  if (board.length === 5) names[names.length - 1] = 'Nothing';
+  const middle = middleKind(board);
+  const [strong, medium] = middle === 0 ? ['Two pair or better', 'A pair'] : middle === 1 ? ['Three of a kind or better', 'A pair of their own'] : ['Better than the middle', undefined];
+  const names = [strong, ...(medium ? [medium] : []), ...(more ? ['One card from a straight or flush'] : []), middle ? 'Only what’s in the middle' : more ? 'Nothing yet' : 'Nothing'];
   return total(read, names, (a, b, i) => {
     const kind = kindOf(score([a, b, ...board]));
-    if (kind > shared && kind >= 2) return 0;
-    if (kind > shared && kind === 1) return 1;
-    return board.length < 5 && (outs[i] as number) >= 4 ? 2 : names.length - 1;
+    if (kind > middle + (medium ? 1 : 0)) return 0;
+    if (medium && kind === middle + 1) return 1;
+    return more && (outs[i] as number) >= 4 ? names.length - 2 : names.length - 1;
   });
+}
+
+/** What the middle makes by itself. */
+function middleKind(board: readonly Card[]): number {
+  if (board.length === 5) return kindOf(score(board));
+  const counts = [...new Set(board.map(rankOf))].map((r) => board.filter((c) => rankOf(c) === r).length);
+  const most = Math.max(...counts);
+  return most === 4 ? 7 : most === 3 ? 3 : counts.filter((n) => n === 2).length;
 }
 
 /** How often this read is ahead of your cards right now. */

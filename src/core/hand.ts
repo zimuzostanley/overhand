@@ -88,6 +88,12 @@ export class Hand {
     for (const p of this.paid) sum += p;
     return sum;
   }
+  /** Chips at the end that nobody matched. They go straight back. */
+  get unmatched(): number {
+    if (!this.over) return 0;
+    const [first = 0, second = 0] = [...this.paid].sort((a, b) => b - a);
+    return first - second;
+  }
   get over(): boolean {
     return this.street === OVER;
   }

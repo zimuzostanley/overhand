@@ -61,7 +61,7 @@ for (const kind of ['phone', 'desktop'] as const) {
         if (hinted++ < 5) {
           await shot(`play${seats}-turn${hinted}`);
           await page.getByRole('button', { name: 'Hint' }).click();
-          await page.locator('.block').first().waitFor({ timeout: 15_000 });
+          await page.locator('p.answer').waitFor({ timeout: 15_000 });
           await shot(`play${seats}-hint${hinted}`);
           await page.getByRole('button', { name: 'Show me' }).click();
           await shot(`play${seats}-show${hinted}`);

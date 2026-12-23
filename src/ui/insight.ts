@@ -19,7 +19,7 @@ export function worths(hand: Hand, j: Judgement, taken?: Action): HTMLElement {
     h('h3', null, 'What each choice is worth, on average'),
     h('dl', { class: 'lines' }, list.map((o) => [
       h('dt', null, actionLabel(hand, o.action), o.action === taken ? h('span', { class: 'note' }, ' your choice') : null),
-      h('dd', { class: o === best ? 'good' : verdict(j, o.action).mistake ? 'bad' : '' }, worthText(o.worth)),
+      h('dd', { class: o === best ? 'good' : o.action === taken && verdict(j, o.action).mistake ? 'bad' : '' }, worthText(o.worth)),
     ])),
   );
 }
