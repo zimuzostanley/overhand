@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DECK, parse, without } from '../src/core/cards.ts';
 import { actionLabel, against, because, habitOf, praise } from '../src/core/explain.ts';
 import { CALL, DUEL, FOLD, Hand, replay, RIVER, type Action, type Start } from '../src/core/hand.ts';
-import { judge, verdict, type Judgement } from '../src/core/judge.ts';
+import { equity, judge, verdict, type Judgement } from '../src/core/judge.ts';
 import { coming } from '../src/core/outs.ts';
 import { OPENING, openingCards, openingMove } from '../src/core/opening.ts';
 import { decide, PLAYERS, STEADY } from '../src/core/players.ts';
@@ -222,5 +222,15 @@ describe('the coach', () => {
         hand.act(a);
       }
     }
+  });
+  it('knows the odds when every card is face up', () => {
+    const at = (a: string, b: string, board = '') => equity([parse(a), parse(b)], parse(board));
+    expect(at('As Ad', 'Ks Kd')).toBeGreaterThan(0.78);
+    expect(at('As Ad', 'Ks Kd')).toBeLessThan(0.86);
+    expect(at('As Ad', 'Ks Kh', '2c 3d 7h 9s 9d')).toBe(1);
+    // A six makes the same straight for both.
+    expect(at('As Ad', 'Ks Kh', '2c 3d 4h 5s')).toBeCloseTo(42 / 44, 1);
+    expect(at('As Kd', '9h 8h', 'Kh 4h 2c Js')).toBeCloseTo(35 / 44, 6);
+    expect(at('2s 3d', 'As Ad', 'Ah Ac Kd Kh Qs')).toBe(0);
   });
 });

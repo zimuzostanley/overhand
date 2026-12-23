@@ -1,6 +1,5 @@
 import { cardRow } from './cards.ts';
 import { parse } from '../core/cards.ts';
-import { DUEL } from '../core/hand.ts';
 import { PLAYERS, type PlayerId } from '../core/players.ts';
 import { h, type Child } from './dom.ts';
 import { handAt, YOU } from './history.ts';
@@ -16,7 +15,7 @@ const go = (hash: string) => () => {
 /** Your chips in a match that isn't over, or nothing. */
 function under(m: Match | undefined): number | undefined {
   if (!m?.session) return undefined;
-  if (m.session.warmup !== undefined) return DUEL;
+  if (m.session.warmup !== undefined) return m.session.round.start.stacks[YOU];
   const hand = handAt(m.session.round);
   const chips = hand.over ? hand.finalStacks() : m.session.round.start.stacks;
   return chips.includes(0) ? undefined : chips[YOU];
@@ -25,7 +24,7 @@ function under(m: Match | undefined): number | undefined {
 function rival(id: PlayerId): Child {
   const m = settings().matches[id];
   const chips = under(m);
-  const sub = chips !== undefined ? `You have ${chips} of ${DUEL * 2} chips` : m?.won ? `Beaten${m.won > 1 ? ` ${m.won} times` : ''}` : m?.lost ? 'Not beaten yet' : PLAYERS[id].about.replace(`${PLAYERS[id].name} `, '').replace(/^./, (c) => c.toUpperCase());
+  const sub = chips !== undefined ? `You have ${chips} of ${m?.session?.round.start.stacks.reduce((a, b) => a + b)} chips` : m?.won ? `Beaten${m.won > 1 ? ` ${m.won} times` : ''}` : m?.lost ? 'Not beaten yet' : PLAYERS[id].about.replace(`${PLAYERS[id].name} `, '').replace(/^./, (c) => c.toUpperCase());
   return row(`#match-${id}`, PLAYERS[id].name, sub, m?.won ? h('span', { class: 'beaten', role: 'img', 'aria-label': 'Beaten' }, icon('check')) : undefined);
 }
 

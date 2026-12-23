@@ -3,7 +3,6 @@
 import type { Card } from './cards.ts';
 import { score } from './evaluate.ts';
 
-export const SMALL_BLIND = 1;
 export const BIG_BLIND = 2;
 export const BUY_IN = 200;
 /** What each side starts a one-on-one match with. */
@@ -24,6 +23,8 @@ export const OVER = 4;
 export interface Start {
   readonly stacks: readonly number[];
   readonly button: number;
+  /** The big blind, when it isn't the usual 2. The small one is half of it. */
+  readonly blind?: number;
   /** Two for each seat, then the five in the middle. */
   readonly cards: readonly Card[];
 }
@@ -45,12 +46,15 @@ export class Hand {
   private readonly acted: boolean[];
   street = PREFLOP;
   toAct = -1;
-  high = BIG_BLIND;
-  private step = BIG_BLIND;
+  high: number;
+  private step: number;
+  /** The big blind. */
+  readonly blind: number;
 
   constructor(from: Start | Hand, cards: readonly Card[] = from.cards) {
     this.cards = cards;
     this.button = from.button;
+    this.high = this.step = this.blind = from.blind ?? BIG_BLIND;
     this.stacks = [...from.stacks];
     if (from instanceof Hand) {
       this.bets = [...from.bets];
@@ -68,8 +72,8 @@ export class Hand {
     this.paid = this.stacks.map(() => 0);
     this.folded = this.stacks.map(() => false);
     this.acted = this.stacks.map(() => false);
-    this.pay(this.smallBlind, SMALL_BLIND);
-    this.pay(this.bigBlind, BIG_BLIND);
+    this.pay(this.smallBlind, this.blind / 2);
+    this.pay(this.bigBlind, this.blind);
     this.toAct = this.bigBlind;
     this.advance();
     if (n < 2) throw new Error('A hand needs two players');
@@ -180,7 +184,7 @@ export class Hand {
     this.bets.fill(0);
     this.acted.fill(false);
     this.high = 0;
-    this.step = BIG_BLIND;
+    this.step = this.blind;
     this.toAct = this.button;
     this.advance();
   }

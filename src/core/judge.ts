@@ -2,7 +2,8 @@
 // times, with cards that fit what the others have done, and plays each choice
 // to the end against how these players really play.
 import { COMBOS, comboOf, FIRST, SECOND, without, type Card } from './cards.ts';
-import { BIG_BLIND, CALL, FOLD, Hand, PREFLOP, RIVER, replay, TURN, type Action, type Start } from './hand.ts';
+import { CALL, FOLD, Hand, PREFLOP, RIVER, replay, TURN, type Action, type Start } from './hand.ts';
+import { score } from './evaluate.ts';
 import { coming } from './outs.ts';
 import { decide, lean, spotOf, STEADY, type Style } from './players.ts';
 import { groupsOf, readTable, type Group, type Read } from './reads.ts';
@@ -19,6 +20,8 @@ export interface Option {
   readonly folds?: number;
   /** For a bet or raise: chance of winning when someone calls. */
   readonly called?: number;
+  /** For a bet or raise: ahead even when someone calls, so it's for more chips and not a bluff. */
+  readonly strong?: boolean;
 }
 
 export interface Judgement {
@@ -64,7 +67,7 @@ function sampler(read: Read): (random: Random) => number {
 export function sizes(hand: Hand): number[] {
   const { minRaise, maxRaise, pot, high } = hand;
   const fit = (to: number) => Math.max(minRaise, Math.min(maxRaise, Math.round(to)));
-  if (hand.street === PREFLOP) return [fit(high * 3 + Math.max(0, pot - high - BIG_BLIND / 2))];
+  if (hand.street === PREFLOP) return [fit(high * 3 + Math.max(0, pot - high - hand.blind / 2))];
   return (high > 0 ? [high * 3] : [pot / 2, pot]).map(fit);
 }
 
@@ -126,6 +129,21 @@ function deals(hand: Hand, me: number, reads: readonly (Read | undefined)[], ran
     }
   }
   return out;
+}
+
+/** Your chance with everyone's cards face up: what's left of an all-in. */
+export function equity(holes: readonly (readonly Card[])[], board: readonly Card[], me = 0): number {
+  const left = without([...holes.flat(), ...board]);
+  const random = seeded(board.reduce((a, c) => a * 53 + c, 7));
+  const need = 5 - board.length;
+  const each = need === 1 ? left.map((c) => [c]) : Array.from({ length: need ? 3000 : 1 }, () => draw(left, need, random));
+  let won = 0;
+  for (const rest of each) {
+    const all = holes.map((h) => score([...h, ...board, ...rest]));
+    const best = Math.max(...all);
+    if (all[me] === best) won += 1 / all.filter((x) => x === best).length;
+  }
+  return won / each.length;
 }
 
 const river = (d: Deal): Strengths => d.tables[2] as Strengths;
@@ -193,7 +211,7 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
     const average = gains.reduce((a, b) => a + b, 0) / all.length;
     // You can always fold later, so a call can't lose more than it costs, nor a check anything.
     const worth = action === CALL ? Math.max(-hand.toCall, average) : average;
-    return { action, gains, worth, ...(action > 0 ? { folds: folds / all.length, called: called ? calledShare / called : 0 } : {}) };
+    return { action, gains, worth, ...(action > 0 ? { folds: folds / all.length, called: called ? calledShare / called : 0, strong: called > 0 && calledShare / called >= (hand.street === PREFLOP && hand.live > 2 ? 0.4 : 0.5) } : {}) };
   });
 
   const top = results.reduce((a, b) => (b.worth > a.worth ? b : a));
@@ -234,11 +252,11 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
   };
 }
 
-/** Ahead even when someone calls, so it's a bet for more chips and not a bluff. */
-export const strong = (o: Option, players: number): boolean => o.action > 0 && (o.called ?? 0) >= (players === 2 ? 0.5 : 0.4);
+/** Hands kept from before this was worked out don't have it. */
+export const strong = (o: Option): boolean => o.strong ?? (o.called ?? 0) >= 0.5;
 
 /** With a full table, most hands are folds, whatever could be squeezed out of these particular players. */
-function foldsAtATable(hand: Hand): boolean {
+export function foldsAtATable(hand: Hand): boolean {
   if (hand.size === 2 || hand.street !== PREFLOP || !hand.toCall) return false;
   const [a, b] = hand.hole(hand.toAct);
   const out = new Float64Array(2);
@@ -256,13 +274,13 @@ function recommend(all: readonly Option[], hand: Hand, chance: number): Action {
   const priced = chance >= hand.toCall / (hand.pot + hand.toCall);
   const options = all.filter((o) => {
     // A bet nobody folds to, with cards that lose when called, only pays through clever play later.
-    if (o.action > 0) return strong(o, hand.live) || (o.folds ?? 0) >= 0.2;
+    if (o.action > 0) return strong(o) || (o.folds ?? 0) >= 0.2;
     // Nor is it worth paying too much without cards to come that would win it.
     return o.action !== CALL || !hand.toCall || priced || hand.street === PREFLOP || coming(hand, hand.toAct) !== undefined;
   });
   const top = Math.max(...options.map((o) => o.worth));
   const close = options.filter((o) => top - o.worth <= Math.max(0.5, Math.min(3, 1.5 * o.doubt)));
-  const opening = hand.street === PREFLOP && hand.high === BIG_BLIND && hand.toCall > 0;
+  const opening = hand.street === PREFLOP && hand.high === hand.blind && hand.toCall > 0;
   const has = (test: (a: Action) => boolean) => close.filter((o) => test(o.action)).sort((a, b) => a.action - b.action)[0]?.action;
   // With strong cards, raising first in is right even when a trap would do as well against this table.
   const raise = opening ? options.filter((o) => o.action > 0 && top - o.worth <= Math.max(0.5, top * 0.2)).sort((a, b) => b.worth - a.worth)[0]?.action : has((a) => a > 0);
@@ -291,14 +309,14 @@ export function verdict(j: Judgement, action: Action): Verdict {
   const least = Math.max(1, Math.min(j.players === 2 ? 4 : 8, (j.pot + j.toCall) * 0.1));
   // Only when it's both sizeable and beyond doubt.
   const clearly = (cost: number, from = least) => cost > from && cost > 3 * taken.doubt;
-  const ahead = strong(taken, j.players);
+  const ahead = strong(taken);
 
   const risk = (o: Option) => o.action - j.already;
   const usual = Math.min(...j.options.filter((o) => o.action > 0 && o !== taken).map(risk));
   const oversized = taken.action > 0 && risk(taken) > 2 * j.pot && risk(taken) > 2.5 * usual && usual < Infinity && (!ahead || behind(top) > 0);
 
   // Not bluffing is never a mistake, so when a bluff is best the choice is held against the best of the rest.
-  const bluff = top.action > 0 && !strong(top, j.players);
+  const bluff = top.action > 0 && !strong(top);
   const plain = j.options.filter((o) => o.action <= 0).reduce((a, b) => (b.worth > a.worth ? b : a));
   const fair = bluff && taken.action <= 0 ? plain : top;
   let wrong = false;

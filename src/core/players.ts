@@ -2,7 +2,7 @@
 // table. The same code answers "how often would they do that with this hand?",
 // which is how the coach works out what they could be holding.
 import { comboOf } from './cards.ts';
-import { BIG_BLIND, CALL, FOLD, FLOP, PREFLOP, RIVER, type Action, type Hand } from './hand.ts';
+import { CALL, DUEL, FOLD, FLOP, PREFLOP, RIVER, type Action, type Hand } from './hand.ts';
 import type { Random } from './random.ts';
 import { PREFLOP_RANK, type Strengths } from './strength.ts';
 
@@ -24,14 +24,16 @@ export interface Player {
   /** What beating them teaches. */
   readonly learned: string;
   readonly style: Style;
+  /** What each side starts a match with. */
+  readonly chips: number;
 }
 
 export const PLAYERS = {
-  robin: { name: 'Robin', about: 'Robin calls with almost anything and hardly ever folds.', learned: 'When someone won’t fold, bet your good cards and never bluff.', style: { loose: 0.6, bold: 0.2, bluff: 0.02, sticky: 0.42 } },
-  noor: { name: 'Noor', about: 'Noor waits for good cards, and hardly ever bets without them.', learned: 'When a careful player bets, they usually have it. Without something strong yourself, let go.', style: { loose: 0.17, bold: 0.6, bluff: 0.02, sticky: -0.05 } },
-  kit: { name: 'Kit', about: 'Kit bets and raises all the time, often with nothing.', learned: 'When someone bets with anything, a fair hand is enough to call.', style: { loose: 0.45, bold: 0.95, bluff: 0.75, sticky: 0.02 } },
-  alex: { name: 'Alex', about: 'Alex likes to see the flop, then gives up without a good hand.', learned: 'When someone gives up easily, bet, even with nothing.', style: { loose: 0.42, bold: 0.35, bluff: 0.05, sticky: -0.24 } },
-  sam: { name: 'Sam', about: 'Sam plays good cards, bets them, and mixes in a few bluffs.', learned: 'Against someone solid, think about the price and pick your moments.', style: { loose: 0.26, bold: 0.7, bluff: 0.16, sticky: 0 } },
+  robin: { name: 'Robin', about: 'Robin calls with almost anything and hardly ever folds.', learned: 'When someone won’t fold, bet your good cards and never bluff.', style: { loose: 0.6, bold: 0.2, bluff: 0.02, sticky: 0.42 }, chips: DUEL },
+  noor: { name: 'Noor', about: 'Noor waits for good cards, and hardly ever bets without them.', learned: 'When a careful player bets, they usually have it. Without something strong yourself, let go.', style: { loose: 0.17, bold: 0.6, bluff: 0.02, sticky: -0.05 }, chips: DUEL },
+  kit: { name: 'Kit', about: 'Kit bets and raises all the time, often with nothing.', learned: 'When someone bets with anything, don’t wait for a great hand. Call with a fair one, and let them bluff.', style: { loose: 0.45, bold: 0.95, bluff: 0.75, sticky: 0.02 }, chips: 60 },
+  alex: { name: 'Alex', about: 'Alex likes to see the flop, then gives up without a good hand.', learned: 'When someone gives up easily, bet, even with nothing.', style: { loose: 0.42, bold: 0.35, bluff: 0.05, sticky: -0.24 }, chips: DUEL },
+  sam: { name: 'Sam', about: 'Sam plays good cards, bets them, and mixes in a few bluffs.', learned: 'Against someone solid, think about the price and pick your moments.', style: { loose: 0.26, bold: 0.7, bluff: 0.16, sticky: 0 }, chips: DUEL },
 } as const satisfies Record<string, Player>;
 export type PlayerId = keyof typeof PLAYERS;
 
@@ -43,6 +45,7 @@ export interface Spot {
   readonly street: number;
   readonly players: number;
   readonly seats: number;
+  readonly blind: number;
   readonly toCall: number;
   readonly pot: number;
   readonly canRaise: boolean;
@@ -60,10 +63,11 @@ export function spotOf(hand: Hand): Spot {
     street: hand.street,
     players: hand.live,
     seats: hand.size,
+    blind: hand.blind,
     toCall: hand.toCall,
     pot: hand.pot,
     canRaise: hand.canRaise,
-    raised: hand.street === PREFLOP ? hand.high > BIG_BLIND : hand.high > 0,
+    raised: hand.street === PREFLOP ? hand.high > hand.blind : hand.high > 0,
     behind,
   };
 }
@@ -88,7 +92,7 @@ export function lean(spot: Spot, style: Style, rank: number, outs: number, out: 
     } else {
       const price = spot.toCall / (spot.pot + spot.toCall);
       // Giving up easily is for after the flop: paying to see one is a matter of how many hands someone likes.
-      const keep = share * (0.95 + 2.5 * Math.max(0, style.sticky)) * (1 + Math.max(0, 0.33 - price) * 1.8) / (1 + spot.toCall / BIG_BLIND / 11);
+      const keep = share * (0.95 + 2.5 * Math.max(0, style.sticky)) * (1 + Math.max(0, 0.33 - price) * 1.8) / (1 + spot.toCall / spot.blind / 11);
       fold = 1 - above(rank, 1 - keep, 0.02);
       raise = above(rank, 1 - keep * (0.08 + 0.25 * style.bold), 0.02) * (0.3 + 0.6 * style.bold);
     }
@@ -123,8 +127,8 @@ const out = new Float64Array(2);
 function sizeOf(hand: Hand, random: Random): number {
   let to: number;
   if (hand.street === PREFLOP) {
-    const callers = Math.max(0, hand.pot / BIG_BLIND - 1.5);
-    to = hand.high > BIG_BLIND ? hand.high * (2.6 + random() * 0.8) : BIG_BLIND * (2.5 + random() * 1.5 + callers);
+    const callers = Math.max(0, hand.pot / hand.blind - 1.5);
+    to = hand.high > hand.blind ? hand.high * (2.6 + random() * 0.8) : hand.blind * (2.5 + random() * 1.5 + callers);
   } else if (hand.high === 0) to = hand.pot * (0.4 + random() * 0.6);
   else to = hand.high + (hand.pot + hand.toCall) * (0.6 + random() * 0.4);
   to = Math.round(to);
