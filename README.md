@@ -1,6 +1,6 @@
 # Overhand
 
-Learn poker by playing it. Twelve short lessons, a no-limit hold'em table against the computer, and a coach that goes back over each hand and shows which choices cost you and why. Runs entirely in the browser. No accounts, no AI key, no money.
+Learn poker by playing it. Thirteen short lessons, a no-limit hold'em table against the computer, and a coach that goes back over each hand and shows which choices cost you and why. Runs entirely in the browser. No accounts, no AI key, no money.
 
 ```
 npm install
