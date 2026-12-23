@@ -34,7 +34,7 @@ export function todayScreen(): Child {
     h('div', { class: 'brand' }, 'Overhand', iconLink('settings', 'Settings', '#options')),
     h('div', { class: 'felt welcome', 'aria-hidden': 'true' }, cardRow(parse('As Kh Qd Jc Ts'))),
     fresh
-      ? h('div', { class: 'group' }, h('h1', null, 'Learn poker by playing it'), h('p', null, 'Three short lessons cover the rules. Then you play against the computer, and after each hand you see which choices cost you and why.'), h('div', { class: 'actions' }, primary('Start with the cards', go('#lesson-order')), h('a', { class: 'quiet', href: '#table' }, 'I know the rules, deal me in')))
+      ? h('div', { class: 'group' }, h('h1', null, 'Learn poker by playing it'), h('p', null, 'Four short lessons cover the rules. Then you play against the computer, and after each hand you see which choices cost you and why.'), h('div', { class: 'actions' }, primary('Start with the cards', go('#lesson-cards')), h('a', { class: 'quiet', href: '#table' }, 'I know the rules, deal me in')))
       : h('div', { class: 'group' }, h('h1', null, session ? 'Your seat is waiting' : 'Ready to play?'), session ? h('p', null, standing(session)) : null, tableSize(), h('div', null, primary(session ? 'Back to the table' : 'Take a seat', go('#table')))),
     fresh ? null : h('div', { class: 'today-rows' }, lesson ? row(`#lesson-${lesson.id}`, lesson.title, lessonStep(lesson.id) ? lessonNote(lesson) : 'Next lesson') : null, back.map(handRow)),
   );

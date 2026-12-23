@@ -50,7 +50,7 @@ function outs(random: Random): Drill {
     if (count !== wanted) continue;
     const kinds = new Set(good.map((c) => (makes(c) === 4 ? 'straight' : 'flush')));
     const what = kinds.size > 1 ? 'a straight or a flush' : `a ${[...kinds][0]}`;
-    const parts = count === 9 ? 'Thirteen of the suit, less the four you can see.' : count === 4 ? 'Only one rank fits, and there are four of it.' : count === 8 ? 'Two ranks fit, four cards each.' : 'Nine for the flush, and the straight cards that aren’t already counted.';
+    const parts = count === 9 ? 'Thirteen of the suit, less the four you can see.' : count === 4 ? 'Only one number fits, and there are four of it.' : count === 8 ? 'Two numbers fit, four cards each.' : 'Nine for the flush, and the straight cards that aren’t already counted.';
     return { ask: `How many cards give you ${what}?`, options: OUTS.map(String), right: OUTS.indexOf(count), why: `${parts} ${count} of the 47 cards you can’t see is ${Math.round((count / 47) * 100)}% for the next one.`, board, hands: [[a, b]], good };
   }
 }

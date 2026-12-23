@@ -104,7 +104,16 @@ function run(): Child {
 const label = (text: string | undefined): Child => (text ? h('span', { class: 'rows-label' }, text) : null);
 
 function look(show: Show): Child {
-  if ('rows' in show) return h('div', { class: 'felt rows' }, show.rows.map((r) => h('div', null, label(r.label), cardRow(parse(r.cards), r.lit === undefined ? undefined : parse(r.lit)))));
+  if ('rows' in show) {
+    const rows = show.rows.map((r) => h('div', null, label(r.label), cardRow(parse(r.cards), r.lit === undefined ? undefined : parse(r.lit))));
+    return h('div', { class: 'felt rows' }, show.side ? h('div', { class: 'pair' }, rows) : rows);
+  }
+  if ('whole' in show) return h('div', { class: 'felt rows' }, deckGrid([], () => undefined, 'All 52 cards'));
+  if ('split' in show) return h('div', { class: 'felt rows' }, h('div', { class: 'split' }, show.split.map(([text, chips], i) => h('div', { class: i === show.mark ? 'mark' : undefined, style: `flex-grow:${chips}` }, h('b', null, String(chips)), h('span', null, text)))));
+  if ('dots' in show) {
+    const { of, hit, label: text } = show.dots;
+    return h('div', { class: 'felt rows' }, h('div', { class: 'dots', 'aria-hidden': 'true', style: `--across:${of > 10 ? 10 : of}` }, Array.from({ length: of }, (_, i) => h('i', { class: i < hit ? 'hit' : undefined }))), h('p', { class: 'rows-label' }, text));
+  }
   if ('facts' in show) return h('div', { class: 'felt rows facts' }, show.facts.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, v))));
   if ('order' in show) return h('div', { class: 'pad' }, orderList());
   if ('dealing' in show) return dealing();
@@ -116,7 +125,7 @@ function look(show: Show): Child {
     const seen = [...parse(yours), ...parse(middle)];
     return h('div', { class: 'felt rows' }, h('div', { class: 'pair' }, h('div', null, label('Yours'), cardRow(parse(yours))), h('div', null, label('In the middle'), cardRow(parse(middle)))), deckGrid(seen, (c) => (outs.includes(c) ? 'helps' : undefined), outs.length ? `${outs.length} cards help` : `${without(seen).length} cards you can’t see`));
   }
-  if ('table' in show) return felt({ round: roundOf(show.table, show.at) });
+  if ('table' in show) return felt({ round: roundOf(show.table, show.at), point: show.point });
   return null;
 }
 
@@ -212,7 +221,7 @@ export function lessonScreen(id: string): Child {
     }
     const t = turn();
     if (t) return h('div', { class: 'stack' }, h('h2', null, t.ask), options(t.options, (i) => (i === t.right ? solve() : nudge.set(`Not ${(t.options[i] as string).replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}. ${t.nudge}`))), h('p', { 'aria-live': 'polite' }, nudge), h('div', { class: 'actions' }, quiet('show', 'Show me', solve)));
-    return h('div', { class: 'stack', 'aria-live': 'polite' }, step().turn ? h('h2', { class: 'good answer' }, step().turn?.options[step().turn?.right ?? 0]) : null, h('p', { class: 'say' }, step().say), readSoFar(show()));
+    return h('div', { class: 'stack', 'aria-live': 'polite' }, step().turn ? h('h2', { class: 'good answer' }, step().turn?.options[step().turn?.right ?? 0]) : h('h2', null, step().head ?? ''), h('p', { class: 'say' }, step().say), readSoFar(show()));
   };
 
   const after = untracked(() => LESSONS[LESSONS.indexOf(lesson) + 1]);

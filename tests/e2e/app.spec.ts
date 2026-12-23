@@ -29,26 +29,27 @@ async function playOut(page: Page): Promise<void> {
 test('a beginner starts with the cards and can answer a question', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Start with the cards' }).click();
-  await expect(page.getByRole('heading', { name: 'What beats what' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'A card is two things' })).toBeVisible();
   const go = page.getByRole('button', { name: 'Next', exact: true });
-  await go.click();
+  for (let i = 0; i < 11; i++) await go.click();
+  await page.getByRole('button', { name: 'What beats what' }).click();
+  await expect(page.getByRole('heading', { name: 'The rarer hand wins' })).toBeVisible();
   await go.click();
   await page.getByRole('button', { name: 'Deal 5,000 hands' }).click();
   await expect(page.getByText('5,000 dealt')).toBeVisible();
   await go.click();
   await go.click();
-  await go.click();
   await page.getByRole('button', { name: 'Second' }).click();
   await expect(page.getByText(/^Not second\./)).toBeVisible();
   await page.getByRole('button', { name: 'First' }).click();
-  await expect(page.getByText(/3,744/)).toBeVisible();
+  await expect(page.getByText(/harder to get than a flush/)).toBeVisible();
   await page.reload();
-  await expect(page.getByText('6 of 9')).toBeVisible();
+  await expect(page.getByText('4 of 7')).toBeVisible();
 });
 
 test('the question about a raise doesn’t show the raise', async ({ page }) => {
   await page.goto('/#lesson-hand');
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
+  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('.seat.you')).not.toContainText('Raises');
   await page.getByRole('button', { name: 'Raise to 6' }).click();
   await expect(page.locator('.seat.you')).toContainText('Raises to 6');
@@ -148,7 +149,7 @@ test('every size of table fits the screen', async ({ page }) => {
 test('every seat in every lesson can be seen', async ({ page }) => {
   for (const id of ['hand', 'position', 'reads']) {
     await page.goto(`/#lesson-${id}`);
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 20; i++) {
       const boxes = await page.locator('.felt .seat').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((b) => [b.left, b.right, b.top, b.bottom] as const));
       boxes.forEach((a, k) => {
         expect(a[1] - a[0], `${id} ${i}`).toBeGreaterThan(90);
@@ -161,4 +162,38 @@ test('every seat in every lesson can be seen', async ({ page }) => {
       await go.click();
     }
   }
+});
+
+test('every step has a picture you can see, with its words on the same screen', async ({ page }) => {
+  for (const id of ['cards', 'order', 'hand', 'seven', 'start', 'position', 'outs', 'price', 'reads', 'bet', 'size', 'luck', 'home']) {
+    await page.goto(`/#lesson-${id}`);
+    for (let i = 1; i < 25; i++) {
+      const show = page.getByRole('button', { name: 'Show me' });
+      if (await show.count()) await show.click();
+      const seen = await page.evaluate(() => {
+        scrollTo(0, 0);
+        const box = (q: string) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect());
+        return { say: box('.say')[0]?.bottom, bar: box('.study-bar')[0]?.top, dots: box('.dots i').map((b) => b.width), split: box('.split > div').map((b) => b.top), suits: box('.pair > div').length === 4 ? box('.pair > div').map((b) => b.top) : [] };
+      });
+      const where = `${id} ${i}`;
+      if (seen.say !== undefined) expect(seen.say, where).toBeLessThanOrEqual(seen.bar! + 1);
+      for (const w of seen.dots) expect(w, where).toBeGreaterThan(12);
+      expect(new Set(seen.split.map(Math.round)).size, where).toBeLessThanOrEqual(1);
+      expect(new Set(seen.suits.map(Math.round)).size, where).toBeLessThanOrEqual(1);
+      const go = page.locator('.study-bar').getByRole('button', { name: 'Next', exact: true });
+      if (!(await go.count())) break;
+      await go.click();
+    }
+  }
+});
+
+test('cards that were never dealt stay hidden', async ({ page }) => {
+  await page.goto('/#lesson-hand');
+  for (let i = 0; i < 20 && !(await page.getByRole('heading', { name: 'Or everyone folds' }).count()); i++) {
+    const show = page.getByRole('button', { name: 'Show me' });
+    if (await show.count()) await show.click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Or everyone folds' })).toBeVisible();
+  await expect(page.locator('.middle .card.space')).toHaveCount(5);
 });

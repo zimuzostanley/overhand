@@ -1,9 +1,10 @@
 // The table: who sits where, what they've put in, and the cards.
 import { bestFive } from '../core/evaluate.ts';
 import { CALL, FOLD, Hand, OVER, PREFLOP } from '../core/hand.ts';
+import type { Point } from '../core/lessons.ts';
 import { cardBack, cardRow, cardSpace } from './cards.ts';
 import { h, type Child } from './dom.ts';
-import { handAt, playerAt, YOU, type Round } from './history.ts';
+import { boardOf, handAt, playerAt, YOU, type Round } from './history.ts';
 
 /** What each seat last did on this street. */
 function statuses(r: Round): string[] {
@@ -35,19 +36,23 @@ export interface FeltView {
   readonly reveal?: boolean;
   /** Cards in the middle that weren't there a moment ago. */
   readonly fresh?: number;
+  /** What a lesson is talking about, outlined. */
+  readonly point?: Point | undefined;
 }
 
 /** Clockwise from your left. Up to three sit across the top; five wrap round the sides. */
 const place = (seat: number, others: number): string => (others < 4 ? `top${seat}` : (['left', 'top1', 'top2', 'top3', 'right'][seat - 1] as string));
 
-export function felt({ round, reveal = false, fresh = 0 }: FeltView, tap?: (seat: number) => void): HTMLElement {
+export function felt({ round, reveal = false, fresh = 0, point }: FeltView, tap?: (seat: number) => void): HTMLElement {
   const hand = handAt(round);
   const say = statuses(round);
-  const { board } = hand;
+  const board = boardOf(round);
   const shown = hand.showdown;
   const winners = hand.over ? new Set(hand.pots().flatMap((p) => p.winners)) : new Set<number>();
   const best = shown ? [...winners].flatMap((w) => bestFive([...hand.hole(w), ...board])) : undefined;
   const final = hand.over ? hand.finalStacks() : hand.stacks;
+
+  const pointed = (what: number | string): boolean => (typeof what === 'number' && Array.isArray(point) ? point.includes(what) : point === what);
 
   const seat = (i: number): Child => {
     const you = i === YOU;
@@ -57,8 +62,8 @@ export function felt({ round, reveal = false, fresh = 0 }: FeltView, tap?: (seat
     const cards = !open ? (out ? null : h('span', { class: 'cards' }, cardBack(), cardBack())) : cardRow(hand.hole(i), lit);
     const name = you ? 'You' : playerAt(round, i).name;
     const status = winners.has(i) ? `Wins ${wonBy(hand, i)}` : say[i];
-    const text = h('span', { class: 'seat-text' }, h('span', { class: 'seat-name' }, name, i === hand.button ? h('i', { class: 'dealer', title: 'Dealer', 'aria-label': 'Dealer' }, 'D') : null), h('span', { class: 'seat-chips' }, String(final[i])), h('span', { class: 'seat-say' }, status || '\u00a0'));
-    const cls = ['seat', you ? 'you' : '', out ? 'out' : '', hand.toAct === i ? 'acting' : '', winners.has(i) ? 'won' : ''].filter(Boolean).join(' ');
+    const text = h('span', { class: 'seat-text' }, h('span', { class: 'seat-name' }, name, i === hand.button ? h('i', { class: pointed('dealer') ? 'dealer point' : 'dealer', title: 'Dealer', 'aria-label': 'Dealer' }, 'D') : null), h('span', { class: 'seat-chips' }, String(final[i])), h('span', { class: 'seat-say' }, status || '\u00a0'));
+    const cls = ['seat', you ? 'you' : '', out ? 'out' : '', !point && hand.toAct === i ? 'acting' : '', !point && winners.has(i) ? 'won' : '', pointed(i) ? 'point' : ''].filter(Boolean).join(' ');
     const style = you ? undefined : `grid-area:${place(i, hand.size - 1)}`;
     return you || !tap ? h('div', { class: cls, style }, text, cards) : h('button', { type: 'button', class: cls, style, title: `How ${name} plays`, onclick: () => tap(i) }, text, cards);
   };
@@ -66,8 +71,8 @@ export function felt({ round, reveal = false, fresh = 0 }: FeltView, tap?: (seat
   return h(
     'div',
     { class: `felt seats${hand.size}` },
-    h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : seat(i))), h('div', { class: 'pot' }, h('span', null, 'Pot'), h('b', null, String(hand.pot - hand.unmatched)))),
-    h('div', { class: 'middle', 'aria-label': hand.street === PREFLOP ? 'No cards in the middle yet' : 'In the middle' }, [...cardRow(board, hand.street === OVER && best ? best : undefined, fresh).childNodes], Array.from({ length: 5 - board.length }, cardSpace)),
+    h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : seat(i))), h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, h('span', null, 'Pot'), h('b', null, String(hand.pot - hand.unmatched)))),
+    h('div', { class: pointed('middle') ? 'middle point' : 'middle', 'aria-label': hand.street === PREFLOP ? 'No cards in the middle yet' : 'In the middle' }, [...cardRow(board, hand.street === OVER && best ? best : undefined, fresh).childNodes], Array.from({ length: 5 - board.length }, cardSpace)),
     seat(YOU),
   );
 }

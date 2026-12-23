@@ -5,7 +5,7 @@ import { chromium, type Page } from '@playwright/test';
 const base = process.argv[2] ?? 'http://localhost:4184';
 mkdirSync('.look', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
-const LESSONS = ['order', 'hand', 'seven', 'start', 'position', 'outs', 'price', 'reads', 'bet', 'size', 'luck', 'home'];
+const LESSONS = ['cards', 'order', 'hand', 'seven', 'start', 'position', 'outs', 'price', 'reads', 'bet', 'size', 'luck', 'home'];
 
 async function shoot(kind: 'phone' | 'desktop', work: (page: Page, shot: (n: string) => Promise<void>) => Promise<void>): Promise<void> {
   const context = await browser.newContext(kind === 'phone' ? { viewport: { width: 390, height: 664 }, deviceScaleFactor: 2, hasTouch: true } : { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
@@ -26,9 +26,9 @@ for (const kind of ['phone', 'desktop'] as const) {
   for (const id of LESSONS) {
     jobs.push(shoot(kind, async (page, shot) => {
       await page.goto(`${base}/#lesson-${id}`);
-      for (let i = 1; i < 20; i++) {
+      for (let i = 1; i < 22; i++) {
         await page.waitForSelector('.study');
-        if (id === 'order' && i === 3) await page.getByRole('button', { name: 'Deal 5,000 hands' }).click();
+        if (id === 'order' && i === 2) await page.getByRole('button', { name: 'Deal 5,000 hands' }).click();
         await shot(`lesson-${id}-${String(i).padStart(2, '0')}`);
         const show = page.locator('.study-side').getByRole('button', { name: 'Show me' });
         if (await show.count()) await show.click();

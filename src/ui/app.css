@@ -148,8 +148,11 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .seat .card.back { --w: 15px; }
 .dealer { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-edge); color: var(--card-black); font: 700 11px/1 var(--font); }
 .seat.out:not(.you) { opacity: 0.55; }
-.seat.acting, .seat.won { box-shadow: 0 0 0 3px var(--acting); }
+.seat.acting, .seat.won, .point { box-shadow: 0 0 0 3px var(--acting); }
 .middle { display: flex; justify-content: center; gap: var(--s2); }
+.pot.point { justify-self: center; padding: var(--s1) var(--s3); border-radius: var(--radius); }
+.dealer.point { transform: scale(1.35); margin: 0 var(--s1); }
+.middle.point { justify-self: center; border-radius: var(--radius); outline: 6px solid var(--felt); box-shadow: 0 0 0 9px var(--acting); }
 .middle .card { --w: min(14cqw, 84px); }
 .seat.you { justify-self: center; min-height: 0; gap: var(--s4); padding: var(--s2) var(--s3); }
 .seat.you .seat-text { min-width: 84px; }
@@ -160,7 +163,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 
 /* Hands laid out in a lesson */
 .felt.rows { min-height: min(300px, 40dvh); align-content: center; justify-items: center; gap: var(--s4); padding: var(--s4) var(--s3); }
-.rows > div:not(.deck), .pair > div { display: grid; justify-items: center; gap: 6px; }
+.rows > div:not(.deck, .pair, .split, .dots), .pair > div { display: grid; justify-items: center; gap: 6px; }
 .rows > .pair { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: var(--s3) var(--s5); }
 .rows .card { --w: min(14cqw, 72px); }
 .rows .pair .card { --w: min(12cqw, 64px); }
@@ -168,6 +171,18 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .spot { font: var(--title); text-align: center; max-width: 420px; }
 .facts > div:not(.deck) { display: flex; justify-content: space-between; align-items: baseline; width: min(100%, 340px); font: var(--title); font-weight: 400; }
 .facts b { font: var(--display); }
+.study-board .order li { padding: 3px 0; }
+.study-board .order-text { grid-template-columns: 1fr auto; align-items: baseline; flex: 1; margin-right: var(--s3); }
+.study-board .order .card { --w: 20px; }
+.split { width: 100%; max-width: 520px; display: flex; gap: 3px; }
+.rows > .split { display: flex; }
+.split > div { flex: 1 1 0; min-width: 76px; display: grid; justify-items: center; align-content: center; min-height: 92px; padding: var(--s2) var(--s1); border-radius: var(--radius); background: var(--seat); color: var(--text); text-align: center; }
+.split b { font: var(--display); }
+.split span { font: var(--small); }
+.split .mark { box-shadow: inset 0 0 0 3px var(--acting); }
+.rows > .dots { display: grid; grid-template-columns: repeat(var(--across), minmax(0, 32px)); justify-content: center; gap: var(--s2); width: 100%; }
+.dots i { aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--felt-text); opacity: 0.45; }
+.dots .hit { background: var(--helps); opacity: 1; }
 .pad { width: 100%; padding: var(--s3) var(--s4); display: grid; gap: var(--s3); }
 .pad-foot { display: flex; align-items: center; gap: var(--s3); }
 
@@ -255,6 +270,8 @@ h3 { margin: 0; font: var(--strong); }
   .seat .card.back { --w: 24px; }
   .play .study-side { min-height: 240px; }
   .order .card { --w: 34px; }
+  .study-board .order li { padding: 5px 0; }
+  .study-board .order .card { --w: 34px; }
   .lines.bars dd span { min-width: 80px; }
   .chart button { height: 44px; font-size: 14px; }
   .today .brand { display: none; }

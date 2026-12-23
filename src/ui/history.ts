@@ -1,4 +1,5 @@
 // Hands you've played, and what the coach made of each choice in them.
+import type { Card } from '../core/cards.ts';
 import { describeTwo, kindOf } from '../core/evaluate.ts';
 import { FLOP, OVER, PREFLOP, replay, TURN, type Action, type Hand, type Start } from '../core/hand.ts';
 import { habitOf, HABITS, type Habit } from '../core/explain.ts';
@@ -59,6 +60,11 @@ export function mistakesIn(p: Played): Mistake[] {
 
 export const streetName = (street: number): string => (street === PREFLOP ? 'before the flop' : street === FLOP ? 'on the flop' : street === TURN ? 'on the turn' : 'on the river');
 
+/** The cards on the table. When everyone folds, the ones that never came stay in the deck. */
+export const boardOf = (r: Round): readonly Card[] => {
+  const hand = handAt(r);
+  return (hand.over && !hand.showdown ? handAt(r, r.actions.length - 1) : hand).board;
+};
 export const netOf = (r: Round): number => (handAt(r).finalStacks()[YOU] as number) - (r.start.stacks[YOU] as number);
 
 function foldedOn(r: Round): number {

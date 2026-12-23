@@ -10,7 +10,7 @@ import { strengths } from '../core/strength.ts';
 import { ask, yourTurns } from './coach.ts';
 import { batch, computed, effect, h, onCleanup, signal, untracked, type Child } from './dom.ts';
 import { felt, wonBy } from './felt.ts';
-import { handAt, hands, keep, mistakesIn, playerAt, streetName, YOU, type Played, type Round } from './history.ts';
+import { boardOf, handAt, hands, keep, mistakesIn, playerAt, streetName, YOU, type Played, type Round } from './history.ts';
 import { helpCards, readBars, worths } from './insight.ts';
 import { orderList } from './order.ts';
 import { change, settings, type Session } from './settings.ts';
@@ -261,8 +261,7 @@ export function playScreen(): Child {
   onCleanup(() => removeEventListener('keydown', onKey));
 
   const board = () => {
-    const now = hand();
-    const count = now.board.length;
+    const count = boardOf(round()).length;
     const fresh = Math.max(0, count - shownBoard);
     shownBoard = count;
     return felt({ round: round(), fresh }, (seat) => about.set(about.peek() === seat ? undefined : seat));

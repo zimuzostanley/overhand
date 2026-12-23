@@ -3,7 +3,7 @@ import { comboOf, parse, without, FIRST, SECOND, COMBOS } from '../src/core/card
 import { kindOf, score } from '../src/core/evaluate.ts';
 import { makeDrill } from '../src/core/drills.ts';
 import { BUY_IN, replay, type Start } from '../src/core/hand.ts';
-import { CAREFUL, FIRST_HAND, LAST_TO_ACT, LESSONS, SHORT_STACK, WILD, type Script } from '../src/core/lessons.ts';
+import { ALL_FOLD, CAREFUL, FIRST_HAND, LAST_TO_ACT, LESSONS, SHORT_STACK, WILD, type Script } from '../src/core/lessons.ts';
 import { PLAYERS } from '../src/core/players.ts';
 import { aheadOf, groupsOf, readTable } from '../src/core/reads.ts';
 import { seeded } from '../src/core/random.ts';
@@ -33,6 +33,27 @@ describe('lessons', () => {
       }
     }
   });
+  it('take one small step at a time, each with its own picture', () => {
+    const words = (t: string) => t.split(/\s+/).length;
+    for (const l of LESSONS) {
+      l.steps.forEach((s, i) => {
+        const where = `${l.id} ${i + 1}`;
+        expect(words(s.say), where).toBeLessThanOrEqual(30);
+        for (const line of s.say.split(/(?<=[.?!])\s/)) expect(words(line), `${where}: ${line}`).toBeLessThanOrEqual(20);
+        expect(s.show, where).toBeDefined();
+        expect(JSON.stringify(s.show), where).not.toBe(JSON.stringify(l.steps[i - 1]?.show));
+        if (!s.turn && !('drill' in s.show!)) expect(s.head, where).toBeTruthy();
+      });
+    }
+  });
+  it('never uses a poker word before showing what it means', () => {
+    const all = LESSONS.flatMap((l) => l.steps.map((s) => [s.head, s.turn?.ask, ...(s.turn?.options ?? []), s.say, JSON.stringify(s.show)].join(' ').toLowerCase()));
+    // Each word, and the words that explain it in the step where it first turns up.
+    for (const [word, meaning] of [['suit', 'shapes'], ['straight', 'nine, eight, seven'], ['flush', 'all hearts'], ['full house', 'three of one number'], ['kicker', 'beside'], ['blind', 'must pay first'], ['flop', 'three cards'], ['check', 'for free'], ['river', 'fifth card'], ['side pot', 'you put in 40'], ['outs', 'cards that help you'], ['bluff', 'nothing']] as const) {
+      const first = all.find((t) => new RegExp(`\\b${word}`).test(t));
+      expect(first, word).toContain(meaning);
+    }
+  });
   it('tells the first hand as it happens', () => {
     const at = (n: number) => replay(startOf(FIRST_HAND), FIRST_HAND.actions.slice(0, n));
     expect([at(0).toAct, at(1).toAct, at(2).toAct, at(4).street, at(4).toAct, at(7).street, at(10).street]).toEqual([3, 0, 1, 1, 1, 2, 3]);
@@ -42,6 +63,10 @@ describe('lessons', () => {
   it('lets you act last after two checks', () => {
     const h = replay(startOf(LAST_TO_ACT), LAST_TO_ACT.actions.slice(0, 7));
     expect([h.toAct, h.street, h.toCall]).toEqual([0, 1, 0]);
+  });
+  it('gives you the pot when everyone folds', () => {
+    const h = replay(startOf(ALL_FOLD), ALL_FOLD.actions);
+    expect([h.over, h.showdown, h.pots()[0]?.winners]).toEqual([true, false, [0]]);
   });
   it('splits the pots the way the all-in lesson says', () => {
     const h = replay(startOf(SHORT_STACK), SHORT_STACK.actions);
@@ -58,6 +83,7 @@ describe('lessons', () => {
   it('gives true numbers for starting hands', () => {
     const [aces, sevenTwo] = [STARTING[0]!, STARTING[12 * 13 + 7]!];
     expect([aces[0], aces[4], sevenTwo[0]].map((x) => Math.round(x! * 100))).toEqual([85, 49, 35]);
+    expect([STARTING[1 * 13 + 5]![0]!, STARTING[5 * 13 + 1]![0]!].map((x) => Math.round(x * 100))).toEqual([60, 58]);
     let gain = 0;
     for (let hi = 0; hi < 13; hi++) for (let lo = hi + 1; lo < 13; lo++) gain += (STARTING[hi * 13 + lo]![0]! - STARTING[lo * 13 + hi]![0]!) / 78;
     expect(gain).toBeGreaterThan(0.025);
