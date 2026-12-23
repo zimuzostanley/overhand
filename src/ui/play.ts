@@ -182,7 +182,7 @@ export function playScreen(): Child {
   const review = (p: Played): string => {
     const wrong = mistakesIn(p);
     const net = (handAt(p).finalStacks()[YOU] as number) - (p.start.stacks[YOU] as number);
-    if (!Object.keys(p.judged).length) return '';
+    if (!Object.keys(p.judged).length) return 'Nobody wanted to pay to play, so the blinds are yours without a choice to make. It happens now and then in the big blind.';
     if (!wrong.length) return net < 0 && !handAt(p).folded[YOU] ? 'You played it well. The cards just went the other way.' : 'You played it well.';
     const worst = wrong.reduce((a, b) => (b.cost > a.cost ? b : a));
     const at = handAt(p, worst.at);

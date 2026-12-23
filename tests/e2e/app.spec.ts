@@ -6,6 +6,17 @@ test.beforeEach(({ page }) => {
 
 const acts = (page: Page) => page.locator('.study-bar .act');
 const next = (page: Page) => page.getByRole('button', { name: 'Next hand' });
+/** Sits down and waits for a choice. Now and then everyone folds first, and that hand has none. */
+async function myTurn(page: Page): Promise<void> {
+  await page.goto('/#table');
+  for (let i = 0; i < 8; i++) {
+    await acts(page).first().or(next(page)).first().waitFor({ timeout: 20_000 });
+    if (await acts(page).count()) return;
+    await expect(page.getByText(/^Nobody wanted to pay to play/)).toBeVisible();
+    await next(page).click();
+  }
+  throw new Error('Never got a choice');
+}
 /** Plays until the hand is over, checking or calling, and stops there. */
 async function playOut(page: Page): Promise<void> {
   for (let i = 0; i < 12; i++) {
@@ -58,7 +69,7 @@ test('drills go on for as long as you like', async ({ page }) => {
 });
 
 test('a hand plays to the end, is kept, and can be gone over', async ({ page }) => {
-  await page.goto('/#table');
+  await myTurn(page);
   await playOut(page);
   await page.getByRole('button', { name: 'Look back' }).click({ timeout: 20_000 });
   const show = page.getByRole('button', { name: 'Show me' });
@@ -71,8 +82,7 @@ test('a hand plays to the end, is kept, and can be gone over', async ({ page }) 
 });
 
 test('help explains the choice in front of you', async ({ page }) => {
-  await page.goto('/#table');
-  await acts(page).first().waitFor({ timeout: 20_000 });
+  await myTurn(page);
   await page.getByRole('button', { name: 'Hint' }).click();
   await expect(page.getByText(/^If everyone stayed to the end you’d win about/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Show me' }).click();
@@ -80,8 +90,7 @@ test('help explains the choice in front of you', async ({ page }) => {
 });
 
 test('leaving mid-hand keeps your seat and your cards', async ({ page }) => {
-  await page.goto('/#table');
-  await acts(page).first().waitFor({ timeout: 20_000 });
+  await myTurn(page);
   const mine = () => page.locator('.seat.you .card').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   const before = await mine();
   await page.reload();
@@ -90,19 +99,18 @@ test('leaving mid-hand keeps your seat and your cards', async ({ page }) => {
 });
 
 test('a finished hand stays finished, and is only kept once', async ({ page }) => {
-  await page.goto('/#table');
-  await acts(page).first().waitFor({ timeout: 20_000 });
+  await myTurn(page);
+  const hand = Number((await page.getByRole('heading', { name: /^Hand \d+$/ }).textContent())!.replace('Hand ', ''));
   await playOut(page);
   await page.getByRole('button', { name: 'Look back' }).waitFor({ timeout: 20_000 });
   await page.reload();
   await page.getByRole('button', { name: 'Look back' }).waitFor({ timeout: 20_000 });
   await page.goto('/#hands');
-  await expect(page.getByText(/^1 hand played/)).toBeVisible();
+  await expect(page.getByText(new RegExp(`^${hand} hands? played`))).toBeVisible();
 });
 
 test('raising: pick a size, change your mind, then bet it', async ({ page }) => {
-  await page.goto('/#table');
-  await acts(page).first().waitFor({ timeout: 20_000 });
+  await myTurn(page);
   await acts(page).filter({ hasText: /Raise|Bet/ }).click();
   await page.getByRole('button', { name: 'All in' }).click();
   await expect(acts(page)).toHaveText(/^All in/);
@@ -117,8 +125,7 @@ test('the answer comes into view on a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 600 });
   await page.goto('/#options');
   await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '6' }).click();
-  await page.goto('/#table');
-  await acts(page).first().waitFor({ timeout: 20_000 });
+  await myTurn(page);
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.locator('.caption.answer').waitFor({ timeout: 15_000 });
   await page.waitForTimeout(700);

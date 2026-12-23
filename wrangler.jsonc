@@ -1,0 +1,7 @@
+{
+  "name": "overcard",
+  "compatibility_date": "2026-12-07",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "assets": { "directory": "./dist" }
+}
