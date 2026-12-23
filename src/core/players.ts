@@ -19,16 +19,19 @@ export interface Style {
 
 export interface Player {
   readonly name: string;
+  /** What they do. What to do about it is for the reader to find. */
   readonly about: string;
+  /** What beating them teaches. */
+  readonly learned: string;
   readonly style: Style;
 }
 
 export const PLAYERS = {
-  robin: { name: 'Robin', about: 'Plays most hands and hates to fold. Bet your good cards, and don’t bluff.', style: { loose: 0.55, bold: 0.25, bluff: 0.05, sticky: 0.13 } },
-  noor: { name: 'Noor', about: 'Waits for good cards. When Noor raises, believe it.', style: { loose: 0.17, bold: 0.5, bluff: 0.04, sticky: -0.05 } },
-  kit: { name: 'Kit', about: 'Bets and raises a lot, often with nothing much.', style: { loose: 0.42, bold: 0.9, bluff: 0.5, sticky: 0.02 } },
-  sam: { name: 'Sam', about: 'Plays good cards, bets them, and mixes in a few bluffs. Hard to read.', style: { loose: 0.26, bold: 0.7, bluff: 0.16, sticky: 0 } },
-  alex: { name: 'Alex', about: 'Likes to see the flop, then gives up without a good hand.', style: { loose: 0.38, bold: 0.35, bluff: 0.08, sticky: -0.1 } },
+  robin: { name: 'Robin', about: 'Robin calls with almost anything and hardly ever folds.', learned: 'When someone won’t fold, bet your good cards and never bluff.', style: { loose: 0.6, bold: 0.2, bluff: 0.02, sticky: 0.42 } },
+  noor: { name: 'Noor', about: 'Noor waits for good cards, and hardly ever bets without them.', learned: 'When a careful player bets, believe it and let go.', style: { loose: 0.17, bold: 0.6, bluff: 0.02, sticky: -0.05 } },
+  kit: { name: 'Kit', about: 'Kit bets and raises all the time, often with nothing.', learned: 'When someone bets with anything, a fair hand is enough to call.', style: { loose: 0.45, bold: 0.95, bluff: 0.75, sticky: 0.02 } },
+  alex: { name: 'Alex', about: 'Alex likes to see the flop, then gives up without a good hand.', learned: 'When someone gives up easily, bet, even with nothing.', style: { loose: 0.42, bold: 0.35, bluff: 0.05, sticky: -0.24 } },
+  sam: { name: 'Sam', about: 'Sam plays good cards, bets them, and mixes in a few bluffs.', learned: 'Against someone solid, think about the price and pick your moments.', style: { loose: 0.26, bold: 0.7, bluff: 0.16, sticky: 0 } },
 } as const satisfies Record<string, Player>;
 export type PlayerId = keyof typeof PLAYERS;
 

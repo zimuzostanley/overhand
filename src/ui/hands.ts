@@ -1,12 +1,12 @@
 // Hands you've played, and going back over one.
-import { actionDone, actionLabel, HABITS, why } from '../core/explain.ts';
+import { actionDone, actionLabel, because, HABITS } from '../core/explain.ts';
 import type { Action } from '../core/hand.ts';
 import { verdict, type Judgement } from '../core/judge.ts';
 import { cardRow } from './cards.ts';
 import { computed, h, onCleanup, signal, untracked, type Child } from './dom.ts';
 import { felt } from './felt.ts';
-import { cardsOf, handAt, hands, keep, mistakesIn, playerAt, titleOf, worstHabit, worthListing, YOU, type Played } from './history.ts';
-import { helpCards, readBars, worths } from './insight.ts';
+import { cardsOf, handAt, hands, keep, mistakesIn, playerAt, titleOf, worthListing, YOU, type Played } from './history.ts';
+import { likely, odds } from './insight.ts';
 import { LESSONS } from '../core/lessons.ts';
 import { details, holding, outcome, priceLine } from './play.ts';
 import { iconButton, iconLink, primary, quiet, row, showAnswer } from './widgets.ts';
@@ -24,10 +24,8 @@ export function handsScreen(): Child {
   return h('div', { class: 'page' }, h('div', { class: 'page-head' }, h('h1', null, 'Hands')), () => {
     const list = hands().filter(worthListing);
     const count = hands().length;
-    if (!count) return h('div', { class: 'stack' }, h('p', null, 'Every hand you play is kept here, with the choices that cost you.'), h('p', null, h('a', { href: '#table' }, 'Play a hand')));
-    const habit = worstHabit();
+    if (!count) return h('div', { class: 'stack' }, h('p', null, 'Every hand you play is kept here, with the choices that cost you.'), h('p', null, h('a', { href: '#today' }, 'Play a hand')));
     return [
-      habit ? h('div', { class: 'habit' }, row(`#lesson-${habit.lesson}`, `Costs you most: ${habit.title.toLowerCase()}`, `${habit.times} times lately, about ${habit.cost} chips. There’s a lesson on it.`)) : null,
       h('p', { class: 'page-status' }, `${count} ${count === 1 ? 'hand' : 'hands'} played.${list.length < count ? ' Hands with nothing to look back at aren’t listed.' : ''}`),
       list.slice(0, shown()).map(handRow),
       list.length > shown() ? h('div', { class: 'actions' }, quiet('retry', 'Show older hands', () => shown.set(shown.peek() + 40))) : null,
@@ -86,16 +84,14 @@ export function reviewScreen(id: string): Child {
     }
     const v = verdict(j, action);
     const m = mistakes[which()];
-    const lesson = m && LESSONS.find((l) => l.id === HABITS[m.habit].lesson);
+    const lesson = m && LESSONS.find((l) => l.id === HABITS[m.habit]);
     return h(
       'div',
       { class: 'stack', 'aria-live': 'polite' },
       h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : 'close to the best')),
       h('p', { class: 'muted' }, `You had ${holding(hand)}.`),
-      why(hand, j).map((t) => h('p', null, t)),
-      worths(hand, j, action),
-      readBars(p, j),
-      helpCards(hand, j),
+      j.toCall && hand.board.length ? odds(j, because(hand, j)) : h('p', null, because(hand, j)),
+      likely(p, j),
       lesson ? h('p', { class: 'note' }, 'Lesson: ', h('a', { href: `#lesson-${lesson.id}` }, lesson.title)) : null,
     );
   };
@@ -111,6 +107,6 @@ export function reviewScreen(id: string): Child {
       h('div', { class: 'place' }, iconButton('back', 'One step back', () => to(at.peek() - 1)), h('div', { class: 'place-mid progress' }, h('i', { style: () => `--done:${(at() / end) * 100}%` })), iconButton('forward', 'One step on', () => to(at.peek() + 1))),
     ),
     h('div', { class: 'study-side' }, panel, () => (hidden() ? null : h('div', { class: 'actions' }, quiet('hands', reveal() ? 'Hide their cards' : 'Show their cards', () => reveal.set(!reveal.peek()))))),
-    h('div', { class: 'study-bar' }, () => (hidden() ? null : upcoming() ? primary('Next mistake', () => to(upcoming()?.at ?? end)) : primary('Back to the table', () => { location.hash = '#table'; }))),
+    h('div', { class: 'study-bar' }, () => (hidden() ? null : upcoming() ? primary('Next mistake', () => to(upcoming()?.at ?? end)) : primary('Play on', () => { location.hash = p.players.length === 1 ? `#match-${p.players[0]}` : '#table'; }))),
   );
 }

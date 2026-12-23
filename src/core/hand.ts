@@ -6,6 +6,8 @@ import { score } from './evaluate.ts';
 export const SMALL_BLIND = 1;
 export const BIG_BLIND = 2;
 export const BUY_IN = 200;
+/** What each side starts a one-on-one match with. */
+export const DUEL = 60;
 
 /** An action is a number: FOLD, CALL (a check when it's free), or the total to raise to. */
 export type Action = number;

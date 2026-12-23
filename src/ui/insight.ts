@@ -1,48 +1,34 @@
-// The coach's working, shown: what each choice is worth, what they could have,
-// and which cards help.
-import { actionLabel, percent, worthText } from '../core/explain.ts';
-import type { Action, Hand } from '../core/hand.ts';
-import { verdict, type Judgement } from '../core/judge.ts';
-import { deckGrid } from './cards.ts';
+// The coach's view, drawn: how often you win beside how often you need to, and
+// what the others most likely hold.
+import { against, times } from '../core/explain.ts';
+import type { Judgement } from '../core/judge.ts';
 import { h, type Child } from './dom.ts';
-import { playerAt, YOU, type Round } from './history.ts';
+import { playerAt, type Round } from './history.ts';
 
-const bar = (share: number, cls = ''): HTMLElement => h('i', { class: `meter ${cls}`, style: `--share:${Math.max(0, Math.min(1, share)) * 100}%` });
-
-/** Every choice with its average result. The one you took says so. */
-export function worths(hand: Hand, j: Judgement, taken?: Action): HTMLElement {
-  const best = verdict(j, 0).best;
-  const list = [...j.options].sort((a, b) => b.worth - a.worth);
-  return h(
-    'section',
-    { class: 'block' },
-    h('h3', null, 'What each choice is worth, on average'),
-    h('dl', { class: 'lines' }, list.map((o) => [
-      h('dt', null, actionLabel(hand, o.action), o.action === taken ? h('span', { class: 'note' }, ' your choice') : null),
-      h('dd', { class: o === best ? 'good' : o.action === taken && verdict(j, o.action).mistake ? 'bad' : '' }, worthText(o.worth)),
-    ])),
+/** Your chance as a bar, with a mark at the price. */
+export const odds = (j: Judgement, words = against(j)): HTMLElement =>
+  h(
+    'div',
+    { class: 'odds' },
+    h('div', { class: 'odds-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${j.chance * 100}%` }), h('b', { style: `left:${j.price * 100}%` })),
+    h('p', null, words),
   );
-}
 
-export function readBars(r: Round, j: Judgement, only?: number): Child {
-  return j.reads.filter((x) => only === undefined || x.seat === only).map(({ seat, groups }) =>
-    h(
-      'section',
-      { class: 'block' },
-      h('h3', null, `What ${playerAt(r, seat).name} could have`),
-      h('dl', { class: 'lines bars' }, groups.map((g) => [h('dt', null, g.name), h('dd', null, bar(g.share), h('span', null, percent(g.share)))])),
-    ),
-  );
-}
+const HAS: Readonly<Record<string, string>> = {
+  'Pair of tens or higher': 'a high pair',
+  'Smaller pair': 'a small pair',
+  'An ace and a small card': 'an ace and a small card',
+  'Something else': 'nothing special',
+  'Better than the middle': 'more than what’s in the middle',
+};
+/** A group's name, to follow "has". */
+const has = (name: string): string => HAS[name] ?? name.charAt(0).toLowerCase() + name.slice(1);
 
-export function helpCards(hand: Hand, j: Judgement): Child {
-  if (!j.next) return null;
-  const by = new Map(j.next.map((n) => [n.card, n.change]));
-  const seen = [...hand.hole(YOU), ...hand.board];
-  const mark = (c: number) => ((by.get(c) ?? 0) >= 0.12 ? 'helps' : (by.get(c) ?? 0) <= -0.12 ? 'hurts' : undefined);
-  const count = (m: 'helps' | 'hurts') => j.next?.filter((n) => mark(n.card) === m).length ?? 0;
-  const [helps, hurts] = [count('helps'), count('hurts')];
-  if (!helps && !hurts) return null;
-  const text = [helps ? `${helps} help you a lot` : '', hurts ? `${hurts} hurt` : ''].filter(Boolean).join(', ');
-  return h('section', { class: 'block' }, h('h3', null, 'The next card'), h('p', { class: 'note' }, `Of the ${j.next.length} it could be, ${text}.`), deckGrid(seen, mark, text));
-}
+/** "Noor most likely has a pair", for whoever has done something to go on. */
+export const likely = (r: Round, j: Judgement): Child =>
+  j.reads.map(({ seat, groups }) => {
+    const [first, second] = [...groups].sort((a, b) => b.share - a.share);
+    if (!first) return null;
+    const also = second && second.share > 0.2 ? `, or ${has(second.name)} (${times(second.share)})` : '';
+    return h('p', null, `${playerAt(r, seat).name} most likely has ${has(first.name)} (${times(first.share)})${also}.`);
+  });

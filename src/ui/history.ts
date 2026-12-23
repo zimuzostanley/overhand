@@ -2,7 +2,7 @@
 import type { Card } from '../core/cards.ts';
 import { describeTwo, kindOf } from '../core/evaluate.ts';
 import { FLOP, OVER, PREFLOP, replay, TURN, type Action, type Hand, type Start } from '../core/hand.ts';
-import { habitOf, HABITS, type Habit } from '../core/explain.ts';
+import { habitOf, type Habit } from '../core/explain.ts';
 import { verdict, type Judgement } from '../core/judge.ts';
 import { PLAYERS, type PlayerId, type Player } from '../core/players.ts';
 import { signal } from './dom.ts';
@@ -93,16 +93,3 @@ export const cardsOf = (r: Round): string => describeTwo(...handAt(r, 0).hole(YO
 
 /** Whether there's anything in it to look at: a good fold before the flop isn't. */
 export const worthListing = (p: Played): boolean => Object.keys(p.judged).length > 0 && (foldedOn(p) !== PREFLOP || mistakesIn(p).length > 0);
-
-/** The kind of mistake that has cost most lately, once it's a habit and not an accident. */
-export function worstHabit(): { readonly title: string; readonly lesson: string; readonly times: number; readonly cost: number } | undefined {
-  const sums = new Map<Habit, { times: number; cost: number }>();
-  for (const p of hands().slice(0, 100)) {
-    for (const m of mistakesIn(p)) {
-      const s = sums.get(m.habit) ?? { times: 0, cost: 0 };
-      sums.set(m.habit, { times: s.times + 1, cost: s.cost + m.cost });
-    }
-  }
-  const [worst] = [...sums].filter(([, s]) => s.times >= 3).sort((a, b) => b[1].cost - a[1].cost);
-  return worst && { ...HABITS[worst[0]], times: worst[1].times, cost: Math.round(worst[1].cost) };
-}

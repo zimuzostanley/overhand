@@ -21,9 +21,10 @@ async function shoot(kind: 'phone' | 'desktop', work: (page: Page, shot: (n: str
   await context.close();
 }
 
+const [, , , only = ''] = process.argv;
 const jobs: Promise<void>[] = [];
 for (const kind of ['phone', 'desktop'] as const) {
-  for (const id of LESSONS) {
+  if (only !== 'play') for (const id of LESSONS) {
     jobs.push(shoot(kind, async (page, shot) => {
       await page.goto(`${base}/#lesson-${id}`);
       for (let i = 1; i < 22; i++) {
@@ -38,51 +39,35 @@ for (const kind of ['phone', 'desktop'] as const) {
       }
     }));
   }
-  for (const seats of ['2', '4', '6']) {
+  // The way in, a match with each player, and the big table.
+  for (const where of ['match-robin', 'match-noor', 'match-kit', 'match-alex', 'table']) {
     jobs.push(shoot(kind, async (page, shot) => {
       await page.goto(base);
-      await shot('first');
-      await page.goto(`${base}/#options`);
-      await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: seats }).click();
-      await shot('options');
-      await page.goto(`${base}/#table`);
-      const act = page.locator('.study-bar .act');
-      const next = page.getByRole('button', { name: 'Next hand' });
-      let hinted = 0;
-      for (let turn = 0, hand = 0; hand < 4 && turn < 40; turn++) {
-        await act.first().or(next).first().waitFor({ timeout: 40_000 });
-        if (await next.count()) {
-          await page.getByRole('button', { name: 'Look back' }).waitFor({ timeout: 15_000 }).catch(() => {});
-          await shot(`play${seats}-${hand}-over`);
-          hand++;
-          await next.click();
-          continue;
-        }
-        if (hinted++ < 5) {
-          await shot(`play${seats}-turn${hinted}`);
-          await page.getByRole('button', { name: 'Hint' }).click();
-          await page.locator('p.answer').waitFor({ timeout: 15_000 });
-          await shot(`play${seats}-hint${hinted}`);
-          await page.getByRole('button', { name: 'Show me' }).click();
-          await shot(`play${seats}-show${hinted}`);
-        }
-        if (hinted === 2 && (await page.getByRole('button', { name: /^(Raise|Bet)$/ }).count())) {
-          await page.getByRole('button', { name: /^(Raise|Bet)$/ }).click();
-          await shot(`play${seats}-size`);
-          await page.locator('.sizer .act').click();
-        } else await act.filter({ hasText: /Call|Check/ }).click();
+      if (where === 'match-robin') await shot('today-first');
+      await page.goto(`${base}/#${where}`);
+      const act = page.locator('.study-bar .act:enabled');
+      const anyway = page.getByRole('button', { name: /anyway$/ });
+      const next = page.locator('.study-bar').getByRole('button', { name: /^(Next hand|Start the match|Play again|Play \w+)$/ });
+      for (let n = 1, hand = 0, stops = 0; n < 34 && hand < 7; n++) {
+        await act.first().or(next).or(anyway).first().waitFor({ timeout: 40_000 });
+        await page.waitForTimeout(500);
+        await shot(`${where}-${String(n).padStart(2, '0')}`);
+        if (await next.count()) { hand++; await next.click(); }
+        else if (await anyway.count()) await (stops++ % 2 ? anyway : page.getByRole('button', { name: 'Choose again' })).click();
+        else if (n % 5 === 4 && (await act.filter({ hasText: /Raise|Bet/ }).count())) {
+          await act.filter({ hasText: /Raise|Bet/ }).click();
+          await page.waitForTimeout(100);
+          if (await page.locator('.sizer').count()) { await shot(`${where}-size`); await page.locator('.sizer .act').click(); }
+        } else if (n % 7 === 3) { await page.getByRole('button', { name: 'What would you do?' }).click(); await page.locator('.caption.answer').waitFor(); await shot(`${where}-help`); await act.filter({ hasText: /Call|Check/ }).click(); }
+        else await act.filter({ hasText: /Call|Check/ }).click();
+        await page.waitForTimeout(150);
+      }
+      for (const [hash, name] of [['today', 'today'], ['hands', 'hands'], ['learn', 'learn'], ['options', 'options']] as const) {
+        await page.goto(`${base}/#${hash}`);
+        await shot(`${name}-${where}`);
       }
       await page.goto(`${base}/#hands`);
-      await shot(`hands${seats}`);
-      await page.locator('.row').last().click();
-      await shot(`review${seats}`);
-      const show = page.getByRole('button', { name: 'Show me' });
-      if (await show.count()) await show.click();
-      await shot(`review${seats}-shown`);
-      await page.locator('.tabs a').first().evaluate((a: HTMLAnchorElement) => a.click());
-      await shot(`today${seats}`);
-      await page.goto(`${base}/#learn`);
-      await shot('learn');
+      if (await page.locator('.row').count()) { await page.locator('.row').first().click(); await shot(`review-${where}`); }
     }));
   }
 }

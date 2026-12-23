@@ -210,7 +210,6 @@ h3 { margin: 0; font: var(--strong); }
 .story span { color: var(--text-2); }
 .story span:last-child { color: var(--text); font-weight: 600; }
 .about { padding: var(--s2) var(--s3); border-radius: var(--radius); background: var(--surface); }
-.about b { color: var(--text); }
 .bar-line { display: flex; align-items: center; justify-content: space-between; }
 
 .order { margin: 0; padding: 0; list-style: none; display: grid; }
@@ -239,12 +238,30 @@ h3 { margin: 0; font: var(--strong); }
 .acts.wrap { flex-wrap: wrap; padding: var(--s1) 0; }
 .act { min-height: 48px; padding: 0 var(--s4); border: 0; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font: var(--strong); }
 .study-bar .act { flex: 1; padding: 0 var(--s2); }
+.act b, .act small { display: block; }
+.act b { font: var(--strong); }
+.act small { font: var(--small); line-height: 16px; }
+.act:has(small) { min-height: 56px; }
+.study-bar .quiet { margin-right: auto; }
+
+/* How often you win, with a mark at how often you need to */
+.odds { display: grid; gap: var(--s3); }
+.odds-bar { position: relative; height: 18px; margin-top: var(--s1); border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.odds-bar i { display: block; height: 100%; border-radius: var(--radius); background: var(--felt); }
+.odds-bar b { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
+.say-note { padding: var(--s2) var(--s3); border-radius: var(--radius); background: var(--fill); }
+.learned { font: var(--strong); }
+.praise { color: var(--good); }
+.beaten svg { color: var(--good); }
+/* Whose chips are whose */
+.tug { height: 6px; margin-top: var(--s2); border-radius: 3px; background: var(--line); overflow: hidden; }
+.tug i { display: block; height: 100%; background: var(--felt); transition: width 0.4s; }
 .sizer { display: grid; gap: var(--s2); }
 .sizer input { width: 100%; height: 36px; margin: 0; accent-color: var(--accent); }
 .sizer .choice button { font: var(--small); font-weight: 600; }
 
 /* Pages */
-.today { display: grid; gap: var(--s4); align-content: start; max-width: 720px; }
+.today { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-content: start; max-width: 720px; }
 .today .brand { margin-bottom: calc(-1 * var(--s3)); }
 .welcome { justify-items: center; padding: var(--s5) var(--s3); border-radius: var(--radius); }
 .welcome .card { --w: min(16cqw, 96px); }
@@ -254,9 +271,6 @@ h3 { margin: 0; font: var(--strong); }
 .field .choice { max-width: 340px; }
 .narrow { max-width: 440px; }
 .part { padding-bottom: var(--s3); }
-.habit { padding-bottom: var(--s4); }
-.habit .row { padding: 0 var(--s3); border: 0; border-radius: var(--radius); background: var(--surface); }
-.habit .row-title, .habit .row-sub { white-space: normal; }
 
 .study-side .actions { padding-top: var(--s1); }
 @media (min-width: 900px), (orientation: landscape) and (max-height: 500px) {

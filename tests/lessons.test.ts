@@ -133,7 +133,7 @@ describe('lessons', () => {
     expect(careful[3]!.ahead).toBeGreaterThan(careful[2]!.ahead);
     expect(careful[4]!.ahead).toBeGreaterThan(0.5);
     expect(wild.groups.at(-1)!).toBeGreaterThan(careful[4]!.groups.at(-1)! + 0.1);
-    expect(wild.groups.at(-1)!).toBeCloseTo(0.31, 1);
+    expect(wild.groups.at(-1)!).toBeCloseTo(0.42, 1);
     expect(careful[2]!.groups[1]!).toBeGreaterThan(0.6);
     expect(careful[2]!.ahead).toBeLessThan(0.5);
   });

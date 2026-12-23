@@ -1,8 +1,8 @@
 // What each choice is worth. The coach deals the rest of the hand thousands of
 // times, with cards that fit what the others have done, and plays each choice
 // to the end against how these players really play.
-import { COMBOS, comboOf, DECK, FIRST, SECOND, without, type Card } from './cards.ts';
-import { BIG_BLIND, CALL, FOLD, FLOP, Hand, PREFLOP, RIVER, replay, TURN, type Action, type Start } from './hand.ts';
+import { COMBOS, comboOf, FIRST, SECOND, without, type Card } from './cards.ts';
+import { BIG_BLIND, CALL, FOLD, Hand, PREFLOP, RIVER, replay, TURN, type Action, type Start } from './hand.ts';
 import { decide, STEADY, type Style } from './players.ts';
 import { groupsOf, readTable, type Group, type Read } from './reads.ts';
 import { draw, seeded, type Random } from './random.ts';
@@ -33,8 +33,6 @@ export interface Judgement {
   /** Players still in, counting you. */
   readonly players: number;
   readonly reads: readonly { readonly seat: number; readonly groups: readonly Group[] }[];
-  /** For the flop and turn: how far each unseen next card moves your chance. */
-  readonly next?: readonly { readonly card: Card; readonly change: number }[];
 }
 
 const DEALS = 8000;
@@ -200,7 +198,6 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
   const best = recommend(options, hand);
 
   let chance = 0;
-  const showsNext = hand.street === FLOP || hand.street === TURN;
   for (const d of all) chance += share(new Hand(hand, d.cards), me, d) / all.length;
   const { toCall, pot } = hand;
   // Someone who hasn't acted could have anything, which isn't worth saying.
@@ -219,42 +216,7 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
     pot,
     players: hand.live,
     reads: reads.flatMap((r, seat) => (r && spoken.has(seat) ? [{ seat, groups: groupsOf(r, hand.board) }] : [])),
-    ...(showsNext ? { next: nextCards(hand, me, reads, random) } : {}),
   };
-}
-
-/** Your chance after each card that could come next, less what it is on average. */
-function nextCards(hand: Hand, me: number, reads: readonly (Read | undefined)[], random: Random): { card: Card; change: number }[] {
-  const hole = hand.hole(me);
-  const mine = comboOf(...hole);
-  const seen = [...hole, ...hand.board];
-  const chanceOn = (board: readonly Card[]): number => {
-    const { score } = strengths(board);
-    const target = score[mine] as number;
-    let all = 1;
-    for (const read of reads) {
-      if (!read) continue;
-      let [win, sum] = [0, 0];
-      for (let i = 0; i < COMBOS; i++) {
-        const w = read[i] as number;
-        const s = score[i] as number;
-        if (!w || s < 0) continue;
-        sum += w;
-        win += s < target ? w : s === target ? w / 2 : 0;
-      }
-      if (sum) all *= win / sum;
-    }
-    return all;
-  };
-  const after = DECK.filter((c) => !seen.includes(c)).map((card) => {
-    const board = [...hand.board, card];
-    if (board.length === 5) return { card, chance: chanceOn(board) };
-    // The river is still to come, so try a spread of those too.
-    const rivers = draw(without([...seen, card]), 10, random);
-    return { card, chance: rivers.reduce((sum, r) => sum + chanceOn([...board, r]), 0) / rivers.length };
-  });
-  const usual = after.reduce((a, b) => a + b.chance, 0) / after.length;
-  return after.map(({ card, chance }) => ({ card, change: chance - usual }));
 }
 
 /**
@@ -280,5 +242,5 @@ export function verdict(j: Judgement, action: Action): { readonly best: Option; 
   // A raise of another size has to miss by a lot: raising was the point.
   const size = best.action > 0 && taken.action > 0 ? best.worth * 0.25 : 0;
   // Only call it a mistake when it's both sizeable and beyond doubt.
-  return { best, taken, cost, mistake: cost > Math.max(0.6, size, Math.min(6, (j.pot + j.toCall) * 0.07)) && cost > 3 * taken.doubt };
+  return { best, taken, cost, mistake: cost > Math.max(1, size, Math.min(8, (j.pot + j.toCall) * 0.1)) && cost > 3 * taken.doubt };
 }

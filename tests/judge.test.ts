@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, parse, without } from '../src/core/cards.ts';
-import { actionLabel, because, coming, habitOf, why } from '../src/core/explain.ts';
-import { CALL, FOLD, Hand, replay, RIVER, type Action, type Start } from '../src/core/hand.ts';
-import { judge, verdict } from '../src/core/judge.ts';
+import { actionLabel, against, because, coming, habitOf } from '../src/core/explain.ts';
+import { CALL, DUEL, FOLD, Hand, replay, RIVER, type Action, type Start } from '../src/core/hand.ts';
+import { judge, verdict, type Judgement } from '../src/core/judge.ts';
+import { OPENING, openingCards, openingMove } from '../src/core/opening.ts';
 import { decide, PLAYERS, STEADY } from '../src/core/players.ts';
 import { draw, seeded } from '../src/core/random.ts';
 import { strengths } from '../src/core/strength.ts';
@@ -54,57 +55,70 @@ describe('the coach', () => {
     // Four in a row in the middle: the card at the top end is only yours if you hold it.
     expect(at('2c 3d 9s 9d 8h 7s 6d 5c Kh', 2)).toBeUndefined();
   });
-  it('gives a short reason that agrees with the choice', () => {
+  it.each([PLAYERS.kit, PLAYERS.noor, PLAYERS.alex])('gives a short reason that agrees with the choice, against $name', (who) => {
     const random = seeded(23);
-    const styles = [undefined, PLAYERS.kit.style];
-    const kinds = new Set<string>();
-    for (let g = 0; g < 100 && kinds.size < 4; g++) {
-      const start = { stacks: [60, 60], button: g % 2, cards: draw(DECK, 9, random) };
+    const kinds = new Map<string, number>();
+    for (let g = 0; g < 6; g++) {
+      const start = { stacks: [DUEL, DUEL], button: g % 2, cards: draw(DECK, 9, random) };
       const hand = new Hand(start);
       const actions: Action[] = [];
       while (!hand.over) {
         const table = hand.board.length ? strengths(hand.board) : undefined;
         if (hand.toAct === 0) {
-          const j = judge({ start, actions, styles });
+          const j = judge({ start, actions, styles: [undefined, who.style] });
           const text = because(hand, j);
-          kinds.add(j.best === FOLD ? 'fold' : j.best > 0 ? 'raise' : hand.toCall ? 'call' : 'check');
-          expect(text).not.toMatch(/NaN|undefined/);
-          expect(text.split(' ').length, text).toBeLessThan(32);
-          const [win, need] = [/You win (\d+)%/.exec(text)?.[1], /need (\d+)%/.exec(text)?.[1]].map(Number);
-          if (win && need) expect(j.best === FOLD ? win! < need! : win! >= need! || /short|even/.test(text), text).toBe(true);
+          const kind = j.best === FOLD ? 'fold' : j.best > 0 ? 'raise' : hand.toCall ? 'call' : 'check';
+          kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+          expect(text).not.toMatch(/NaN|undefined|%/);
+          expect(text.split(' ').length, text).toBeLessThanOrEqual(36);
+          if (kind === 'fold' && j.chance < j.price) expect(text).toBe(against(j));
+          if (kind === 'fold' && j.chance >= j.price) expect(text).not.toMatch(/and need/);
+          if (kind === 'call' && j.chance < j.price) expect(text).not.toMatch(/worth paying|just enough/);
+          if (hand.street === RIVER) expect(text).not.toMatch(/when your card comes|betting to come/);
         }
-        const a = decide(hand, hand.toAct ? PLAYERS.kit.style : STEADY, table, random);
+        const a = decide(hand, hand.toAct ? who.style : STEADY, table, random);
         actions.push(a);
         hand.act(a);
       }
     }
+    expect(kinds.size).toBeGreaterThan(1);
   });
-  it('never argues with its own numbers', () => {
-    const random = seeded(11);
-    const styles = [undefined, PLAYERS.robin.style, PLAYERS.kit.style, PLAYERS.sam.style];
-    let seen = 0;
-    for (let g = 0; g < 60; g++) {
-      const start = { stacks: [200, 200, 200, 200], button: g % 4, cards: draw(DECK, 13, random) };
+  it('agrees with what each warm-up hand is there to show', () => {
+    const play = (n: number) => {
+      const start = { stacks: [DUEL, DUEL], button: OPENING[n]!.button, cards: openingCards(n) };
       const hand = new Hand(start);
-      const actions: Action[] = [];
+      const log: Action[] = [];
+      const seen: { street: number; toCall: number; j: Judgement }[] = [];
       while (!hand.over) {
-        const table = hand.board.length ? strengths(hand.board) : undefined;
-        if (hand.toAct === 0 && hand.toCall && hand.board.length) {
-          const j = judge({ start, actions, styles });
-          const text = why(hand, j).join(' ');
-          seen++;
-          const [need, have] = [Math.round(j.price * 100), Math.round(j.chance * 100)];
-          if (j.best === FOLD && have >= need) expect(text).toMatch(/isn’t over|too close/);
-          if (hand.street === RIVER) expect(text).not.toMatch(/when your card comes|isn’t over/);
-          expect(text).not.toMatch(/NaN|undefined|only [5-9]\d%/);
+        let a = openingMove(n, hand);
+        if (hand.toAct === 0) {
+          const j = judge({ start, actions: log, styles: [undefined, PLAYERS.robin.style] });
+          seen.push({ street: hand.street, toCall: hand.toCall, j });
+          a = CALL;
         }
-        const a = decide(hand, hand.toAct ? styles[hand.toAct]! : STEADY, table, random);
-        actions.push(a);
+        log.push(a);
         hand.act(a);
       }
+      return { seen, left: hand.finalStacks()[0]! };
+    };
+    const [aces, nothing, flush] = [play(0), play(1), play(2)];
+    // Aces: bet, and checking is a mistake.
+    expect(aces.seen[1]!.j.best).toBeGreaterThan(0);
+    expect(verdict(aces.seen[1]!.j, CALL).mistake).toBe(true);
+    expect(aces.left).toBeGreaterThan(DUEL);
+    // Nothing: check, and any bet is a mistake.
+    for (const { j } of nothing.seen.slice(1)) {
+      expect(j.best).toBe(CALL);
+      for (const o of j.options) if (o.action > 0) expect(verdict(j, o.action).mistake).toBe(true);
     }
-    expect(seen).toBeGreaterThan(8);
-  }, 40_000);
+    expect(nothing.left).toBeLessThan(DUEL);
+    // Four hearts: paying 4 is right and folding isn't. Then the flush comes.
+    expect(flush.seen[1]!.toCall).toBe(4);
+    expect(verdict(flush.seen[1]!.j, CALL).mistake).toBe(false);
+    expect(verdict(flush.seen[1]!.j, FOLD).mistake).toBe(true);
+    expect(flush.seen[2]!.j.best).toBeGreaterThan(0);
+    expect(flush.left).toBeGreaterThan(DUEL);
+  });
   it('never looks at the other player’s cards', () => {
     const a = ask('Ts Td 9c 4d 2c 7d 9h Js 3c', [6, CALL, CALL]).j;
     const b = ask('Ts Td Ac Ah 2c 7d 9h Js 3c', [6, CALL, CALL]).j;
@@ -121,16 +135,9 @@ describe('the coach', () => {
     const folds = (who: keyof typeof PLAYERS) => ask(cards, line, who).j.options.find((o) => o.action > 0)!.folds!;
     expect(folds('robin')).toBeLessThan(folds('alex') - 0.15);
   });
-  it('knows which cards help', () => {
-    const { j } = ask('Ah 7h 9c 4d Kh 9h 2c Js 3c', [6, CALL, CALL]);
-    const by = new Map(j.next!.map((n) => [n.card, n.change]));
-    expect(j.next).toHaveLength(47);
-    expect(by.get(parse('4h')[0]!)!).toBeGreaterThan(0.2);
-    expect(by.get(parse('4s')[0]!)!).toBeLessThan(0);
-  });
   it('always has something to say, and names the habit', () => {
     const { j, hand } = ask('7s 2d 9c 4d 2c 7h 9h Js 3c', [8], 'noor', 1);
-    expect(why(hand, j)[0]).toMatch(/An even share between 2 is 50%/);
+    expect(because(hand, j)).not.toBe('');
     expect(habitOf(hand, CALL, FOLD)).toBe('loose');
     expect(actionLabel(hand, CALL)).toBe('Call 6');
   });

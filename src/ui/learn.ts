@@ -226,7 +226,7 @@ export function lessonScreen(id: string): Child {
 
   const after = untracked(() => LESSONS[LESSONS.indexOf(lesson) + 1]);
   // The rules are done after the third: time to play before the thinking starts.
-  const ending = id === 'seven' || !after ? { text: 'Play a hand', href: '#table' } : { text: after.title, href: `#lesson-${after.id}` };
+  const ending = id === 'seven' || !after ? { text: 'Play a hand', href: '#today' } : { text: after.title, href: `#lesson-${after.id}` };
   return h(
     'div',
     { class: 'study' },
