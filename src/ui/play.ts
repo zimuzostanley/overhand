@@ -187,6 +187,8 @@ export function playScreen(who?: PlayerId): Child {
   const coached = settings.peek().coach === 'on';
   const helping = signal(false);
   const sizing = signal(false);
+  /** Whether checking a good hand has been stopped in this match. After that it's only mentioned. */
+  let reminded = false;
   /** The size the coach suggested when it stopped the last choice. */
   const wanted = signal<Action | undefined>(undefined);
   /** All in and cards still to come: how many are out. */
@@ -262,13 +264,16 @@ export function playScreen(who?: PlayerId): Child {
       const v = verdict(j, action);
       // The first choice anyone ever makes isn't the moment to be told off.
       const learning = session.peek().warmup !== undefined && now.street === PREFLOP && action === CALL;
-      if (v.mistake && !learning) {
+      const shy = v.mistake && action === CALL && !now.toCall && session.peek().warmup === undefined;
+      const again = shy && reminded;
+      if (v.mistake && !learning && !again) {
+        reminded ||= shy;
         batch(() => {
           checking.set(false);
           sizing.set(false);
           helping.set(false);
           looking.set(false);
-          wanted.set(j.best > 0 ? j.best : undefined);
+          wanted.set(v.best.action > 0 ? v.best.action : undefined);
           stopped.set({ action, j });
         });
         return;
@@ -276,8 +281,8 @@ export function playScreen(who?: PlayerId): Child {
       const tip = `bluff-${who}`;
       const teach = rivalName && now.board.length && missedBluff(j, action) && !settings.peek().told.includes(tip);
       if (teach) change({ told: [...settings.peek().told, tip] });
-      const text = teach ? `That’s safe. But ${rivalName} folds to a ${now.high ? 'raise' : 'bet'} here ${times(v.best.folds ?? 0)}, so even a bluff would pay.` : v.mistake ? undefined : praiseFor(now, j, action, rivalName);
-      good = text ? { text, good: !v.missed } : undefined;
+      const text = teach ? `That’s safe. But ${rivalName} folds to a ${now.high ? 'raise' : 'bet'} here ${times(v.best.folds ?? 0)}, so even a bluff would pay.` : again ? `You could have bet there. ${because(now, j, rivalName, action)}` : v.mistake ? undefined : praiseFor(now, j, action, rivalName);
+      good = text ? { text, good: text.startsWith('Good') || text.startsWith('That was close') } : undefined;
     }
     batch(() => {
       checking.set(false);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, parse, without } from '../src/core/cards.ts';
-import { actionLabel, against, because, habitOf } from '../src/core/explain.ts';
+import { actionLabel, against, because, habitOf, praise } from '../src/core/explain.ts';
 import { CALL, DUEL, FOLD, Hand, replay, RIVER, type Action, type Start } from '../src/core/hand.ts';
 import { judge, verdict, type Judgement } from '../src/core/judge.ts';
 import { coming } from '../src/core/outs.ts';
@@ -182,6 +182,45 @@ describe('the coach', () => {
       const j = judge({ start, actions: [], styles });
       expect(j.best, two).toBe(FOLD);
       expect(verdict(j, FOLD).mistake).toBe(false);
+    }
+  });
+  it('never calls a losing choice good, or as good as another', () => {
+    const at = (cards: string, actions: Action[], who: keyof typeof PLAYERS, taken: Action, stacks = [40, 40], button = 1) => {
+      const start = { stacks, button, cards: parse(cards) };
+      const hand = replay(start, actions);
+      const j = judge({ start, actions, styles: [undefined, PLAYERS[who].style], also: taken });
+      return { v: verdict(j, taken), j, said: praise(hand, j, taken, 'Kit') };
+    };
+    // Four-two, all in before the flop.
+    expect(at('4d 2c As Kd 9c 8c 3h Js 5d', [40], 'kit', CALL).v.mistake).toBe(true);
+    // One more chip to see the flop is never much of a mistake.
+    const cheap = at('9h 7s As Kd 9c 8c 3h Js 5d', [], 'kit', CALL, [40, 40], 0);
+    expect(cheap.v.mistake).toBe(false);
+    expect(cheap.v.taken.worth).toBeGreaterThanOrEqual(-1);
+    // Ace high, all in for 38 to win 4.
+    expect(at('As 7h 4c 4d Th Qd 8s 2c 3d', [CALL, CALL], 'kit', 38).v).toMatchObject({ mistake: true, oversized: true });
+  });
+  it.each(['robin', 'noor', 'kit', 'sam'] as const)('says only what’s true of every choice, against %s', (who) => {
+    const random = seeded(12);
+    for (let g = 0; g < 4; g++) {
+      const start = { stacks: [DUEL, DUEL], button: g % 2, cards: draw(DECK, 9, random) };
+      const hand = new Hand(start);
+      const actions: Action[] = [];
+      while (!hand.over) {
+        if (hand.toAct === 0) {
+          const j = judge({ start, actions, styles: [undefined, PLAYERS[who].style] });
+          for (const o of j.options) {
+            const v = verdict(j, o.action);
+            const said = v.mistake ? undefined : praise(hand, j, o.action, 'Kit');
+            if (said?.includes('just as good')) expect(v.cost).toBeLessThanOrEqual(1);
+            if (said?.includes('often folds')) expect(o.folds).toBeGreaterThanOrEqual(0.5);
+            if (said?.includes('too much')) expect(j.chance).toBeLessThan(j.price);
+          }
+        }
+        const a = decide(hand, hand.toAct ? PLAYERS[who].style : STEADY, hand.board.length ? strengths(hand.board) : undefined, random);
+        actions.push(a);
+        hand.act(a);
+      }
     }
   });
 });

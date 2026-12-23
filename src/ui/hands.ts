@@ -84,13 +84,13 @@ export function reviewScreen(id: string): Child {
     }
     const v = verdict(j, action);
     const m = mistakes[which()];
-    const other = !v.mistake && v.best.action !== action ? `${doing(hand, v.best.action)} was ${v.missed ? 'a bit better' : 'just as good'}. ` : '';
+    const other = !v.mistake && v.best.action !== action ? `${doing(hand, v.best.action)} was ${v.cost > 1 ? 'better' : 'just as good'}. ` : '';
     const why = `${other}${because(hand, j, p.players.length === 1 ? playerAt(p, 1).name : undefined, v.mistake ? action : undefined)}`;
     const lesson = m && LESSONS.find((l) => l.id === HABITS[m.habit]);
     return h(
       'div',
       { class: 'stack', 'aria-live': 'polite' },
-      h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : v.missed ? 'fine' : 'as good as any')),
+      h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : v.cost > 1 ? 'not the best' : 'as good as any')),
       h('p', { class: 'muted' }, `You had ${holding(hand)}.`),
       j.toCall && hand.board.length ? odds(j, why) : h('p', null, why),
       likely(p, j),
