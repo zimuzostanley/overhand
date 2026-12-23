@@ -5,7 +5,7 @@ import { chromium, type Page } from '@playwright/test';
 const base = process.argv[2] ?? 'http://localhost:4184';
 mkdirSync('.look', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
-const LESSONS = ['cards', 'order', 'hand', 'seven', 'start', 'position', 'outs', 'price', 'reads', 'bet', 'size', 'luck', 'home'];
+const LESSONS = ['cards', 'order', 'hand', 'seven', 'start', 'position', 'outs', 'price', 'reads', 'bet', 'size', 'luck', 'home', 'story'];
 
 async function shoot(kind: 'phone' | 'desktop', work: (page: Page, shot: (n: string) => Promise<void>) => Promise<void>): Promise<void> {
   const context = await browser.newContext(kind === 'phone' ? { viewport: { width: 390, height: 664 }, deviceScaleFactor: 2, hasTouch: true } : { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
@@ -47,7 +47,7 @@ for (const kind of ['phone', 'desktop'] as const) {
       await page.goto(`${base}/#${where}`);
       const act = page.locator('.study-bar .act:enabled');
       const anyway = page.getByRole('button', { name: /anyway$/ });
-      const next = page.locator('.study-bar').getByRole('button', { name: /^(Next hand|Start the match|Play again|Play \w+)$/ });
+      const next = page.locator('.study-bar').getByRole('button', { name: /^(Next hand|Start the match|Play again|Play \w+)$/ }).last();
       for (let n = 1, hand = 0, stops = 0; n < 34 && hand < 7; n++) {
         await act.first().or(next).or(anyway).first().waitFor({ timeout: 40_000 });
         await page.waitForTimeout(500);
@@ -56,13 +56,13 @@ for (const kind of ['phone', 'desktop'] as const) {
         else if (await anyway.count()) await (stops++ % 2 ? anyway : page.getByRole('button', { name: 'Choose again' })).click();
         else if (n % 5 === 4 && (await act.filter({ hasText: /Raise|Bet/ }).count())) {
           await act.filter({ hasText: /Raise|Bet/ }).click();
-          await page.waitForTimeout(100);
+          await page.waitForTimeout(350);
           if (await page.locator('.sizer').count()) { await shot(`${where}-size`); await page.locator('.sizer .act').click(); }
         } else if (n % 7 === 3) { await page.getByRole('button', { name: 'What would you do?' }).click(); await page.locator('.caption.answer').waitFor(); await shot(`${where}-help`); await act.filter({ hasText: /Call|Check/ }).click(); }
         else await act.filter({ hasText: /Call|Check/ }).click();
         await page.waitForTimeout(150);
       }
-      for (const [hash, name] of [['today', 'today'], ['hands', 'hands'], ['learn', 'learn'], ['options', 'options']] as const) {
+      for (const [hash, name] of [['today', 'today'], ['hands', 'hands'], ['learn', 'learn'], ['options', 'options'], ['words', 'words']] as const) {
         await page.goto(`${base}/#${hash}`);
         await shot(`${name}-${where}`);
       }

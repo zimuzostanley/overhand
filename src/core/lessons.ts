@@ -22,7 +22,8 @@ export interface Row {
 export type Show =
   /** `side` puts them next to each other. */
   | { readonly rows: readonly Row[]; readonly side?: true }
-  | { readonly whole: true }
+  /** The whole pack, or only some of it. */
+  | { readonly whole: true | string }
   /** A bar cut into parts; the `mark`ed one stands out. */
   | { readonly split: readonly (readonly [label: string, chips: number])[]; readonly mark: number }
   /** So many out of so many. */
@@ -50,7 +51,7 @@ export interface Lesson {
   readonly id: string;
   readonly title: string;
   readonly about: string;
-  readonly part: 'The game' | 'Thinking it through' | 'Playing people';
+  readonly part: 'The game' | 'Thinking it through' | 'Playing people' | 'Where it comes from';
   readonly steps: readonly Step[];
 }
 
@@ -337,6 +338,22 @@ export const LESSONS: readonly Lesson[] = [
       { show: { facts: [['Say what you folded', 'no'], ['Show someone your cards', 'no']] }, head: 'Keep it to yourself', say: 'At least until the hand is over. It’s unfair to the people still playing.' },
       { show: { facts: [['What they bet', 'watch'], ['Their face', 'ignore']] }, head: 'Forget poker faces', say: 'Bets tell you far more. And take about the same time over every choice, so you give nothing away.' },
       { show: { facts: [['Bad cards', 'fold'], ['Good cards', 'bet'], ['Never folds?', 'don’t bluff']] }, head: 'That’s enough to start', say: 'It will do well at most kitchen tables. Have fun.' },
+    ],
+  },
+  {
+    id: 'story',
+    title: 'How poker began',
+    about: 'Twenty cards, a steamboat and a man called Moneymaker',
+    part: 'Where it comes from',
+    steps: [
+      { show: { facts: [['New Orleans', '1820s'], ['River steamboats', '1830s'], ['All over America', '1860s']] }, head: 'It came up the river', say: 'Poker began around New Orleans about 200 years ago. Steamboats carried it up the Mississippi, and the Civil War spread it further.' },
+      { show: { rows: [{ label: 'You', cards: '7s 2d' }, { label: 'What you say you have', cards: 'As Ah' }], side: true }, head: 'A game about pretending', say: 'The name probably comes from poque, a French bluffing game. Its German cousin, pochen, means to knock or to boast.' },
+      { show: { whole: 'As Ks Qs Js Ts Ah Kh Qh Jh Th Ad Kd Qd Jd Td Ac Kc Qc Jc Tc' }, head: 'The first pack had 20 cards', say: 'Tens up to aces. Four people got five each, and that was the whole pack. Then they bet.' },
+      { show: { rows: [{ label: 'Four aces', cards: 'As Ah Ad Ac Kd' }] }, head: 'One hand could never lose', say: 'Back then, nothing beat four aces. One writer even called it ungentlemanly to bet on such a sure thing.' },
+      { show: { rows: [{ label: 'Four aces', cards: 'As Ah Ad Ac Kd' }, { label: 'Beats it', cards: '9h 8h 7h 6h 5h' }] }, head: 'So they changed the rules', say: 'Straights came in later, and people argued about them for years. Now almost nobody can be completely sure of winning.' },
+      { show: { rows: [{ label: 'Yours', cards: 'Kh Qh' }, { label: 'Everyone’s', cards: 'Jh 8c 3d Ts 2s' }] }, head: 'Then somebody in Texas shared', say: 'Two cards each, five in the middle. Nobody knows who thought of it, but the town of Robstown says it was there.' },
+      { show: { rows: [{ label: 'His cards', cards: 'Ks 7h' }, { label: 'In the middle', cards: '9s 2d 6s 8s 3h' }] }, head: 'A man called Moneymaker', say: 'That’s his real name. In 2003 he got into the world championship from a small online game, and reached the last two. Then he had this.' },
+      { show: { rows: [{ label: 'Moneymaker', cards: 'Ks 7h' }, { label: 'Farha', cards: 'Qs 9h' }], side: true }, head: 'He had nothing, and bet it all', say: 'Sam Farha had a pair of nines, thought for a long time, and folded. Moneymaker went on to win. That’s poker.' },
     ],
   },
 ];

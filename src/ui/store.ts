@@ -68,3 +68,10 @@ async function write<T extends Table>(table: T, items: readonly Tables[T][]): Pr
     tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Couldn’t save'));
   });
 }
+
+/** Other tabs with the app open, so that none of them saves over what another did. */
+const tabs = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('overhand');
+const ears = new Map<Table, (value: unknown) => void>();
+tabs?.addEventListener('message', (e: MessageEvent<{ table: Table; value: unknown }>) => ears.get(e.data.table)?.(e.data.value));
+export const tell = (table: Table, value: unknown): void => tabs?.postMessage({ table, value });
+export const hear = (table: Table, then: (value: unknown) => void): void => void ears.set(table, then);

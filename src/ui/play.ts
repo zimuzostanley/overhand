@@ -1,10 +1,11 @@
 // The table you play at.
-import { comboOf, DECK, type Card } from '../core/cards.ts';
+import { comboOf, DECK, rankName, rankOf, suitOf, type Card } from '../core/cards.ts';
 import { describe, describeTwo, everyones, kicker, kindOf, score } from '../core/evaluate.ts';
-import { actionDone, actionLabel, because, coming, doing, standing } from '../core/explain.ts';
+import { actionDone, actionLabel, because, doing, missedBluff, praise as praiseFor, standing, times } from '../core/explain.ts';
 import { BIG_BLIND, BUY_IN, CALL, DUEL, FOLD, Hand, PREFLOP, type Action } from '../core/hand.ts';
-import { verdict, type Judgement } from '../core/judge.ts';
+import { sizes, verdict, type Judgement } from '../core/judge.ts';
 import { OPENING, openingCards, openingMove } from '../core/opening.ts';
+import { coming } from '../core/outs.ts';
 import { decide, PLAYERS, type PlayerId } from '../core/players.ts';
 import { draw, fair } from '../core/random.ts';
 import { PREFLOP_RANK, strengths } from '../core/strength.ts';
@@ -23,6 +24,10 @@ const ORDER: Readonly<Record<Seats, readonly PlayerId[]>> = { 4: ['robin', 'noor
 export const RIVALS: readonly PlayerId[] = ['robin', 'noor', 'kit', 'alex', 'sam'];
 const PAUSE = 800;
 const PAUSE_OUT = 350;
+/** Between cards when everyone is all in, and nothing's left but to watch. */
+const SUSPENSE = 1300;
+/** A second tap this soon was meant for the button that was there before. */
+const DOUBLE_TAP = 300;
 
 const short = (chips: number): boolean => chips < BUY_IN / 4;
 /** Anyone down to a quarter of what they sat down with buys back up. */
@@ -59,19 +64,30 @@ export function holding(hand: Hand, seat = YOU, board: readonly Card[] = hand.bo
   if (!board.length) return describeTwo(...hole);
   const all = score([...hole, ...board]);
   const text = describe(all);
-  if (kindOf(all) === 0) return `${board.length < 5 ? 'nothing yet' : 'nothing'}, just ${text}`;
+  if (kindOf(all) === 0) {
+    // The highest card in the middle belongs to everyone, so it's your own that counts.
+    const mine = rankName(Math.max(...hole.map(rankOf)));
+    return `${board.length < 5 ? 'nothing yet' : 'nothing'}, just ${/^[ae]/.test(mine) ? 'an' : 'a'} ${mine}`;
+  }
   return everyones(all, hole) ? `${text}, but it’s in the middle, so everyone has it` : text;
 }
 
 /** What it costs to go on. */
 export const priceLine = (hand: Hand): string => (hand.toCall ? `Pay ${hand.toCall} to stay in, or fold.` : 'Nobody has bet, so you can check for free, or bet.');
 
+/** The suit you're one short of. */
+function suitName(hand: Hand): string {
+  const all = [...hand.hole(YOU), ...hand.board].map(suitOf);
+  return ['spade', 'heart', 'diamond', 'club'][[0, 1, 2, 3].find((s) => all.filter((x) => x === s).length === 4) ?? 0] as string;
+}
+
 /** How two cards compare with every other start. */
 function startLine(hand: Hand): string {
   const rank = PREFLOP_RANK[comboOf(...hand.hole(YOU))] as number;
-  const word = rank > 0.88 ? 'A great start' : rank > 0.68 ? 'A good start' : rank > 0.4 ? 'So-so' : 'Weak cards';
+  const word = rank > 0.68 ? 'A good start' : rank > 0.4 ? 'So-so' : 'Weak cards';
   const tenth = Math.round(rank * 10);
-  return `${word}: ${tenth <= 0 ? 'about as bad as it gets' : tenth >= 10 ? 'hardly anything is better' : `better than ${tenth} in 10 starting hands`}.`;
+  if (rank > 0.88) return 'A great start, one of the best there is.';
+  return `${word}: ${tenth <= 0 ? 'about as bad as it gets' : `better than ${Math.min(8, tenth)} in 10 starting hands`}.`;
 }
 
 /** The hand told back, a line for each thing that happened. */
@@ -94,7 +110,7 @@ export function outcome(r: Round): string {
   const main = hand.pots(scores)[0]?.winners ?? [];
   const w = main[0] as number;
   const name = (i: number) => (i === YOU ? 'You' : playerAt(r, i).name);
-  const withWhat = scores ? ` with ${describe(scores[w] as number)}` : '. Everyone else folded';
+  const withWhat = scores ? ` with ${describe(scores[w] as number)}` : hand.size > 2 ? '. Everyone else folded' : `. ${hand.folded[YOU] ? 'You' : name(1)} folded`;
   if (main.length > 1) return `${main.map(name).join(' and ')} share the pot${withWhat}`;
   return `${name(w)} ${w === YOU ? 'win' : 'wins'} ${wonBy(hand, w)}${withWhat}`;
 }
@@ -111,7 +127,7 @@ export function details(r: Round): string[] {
   const out = scores.flatMap((s, i) => {
     if (s < 0 || main?.winners.includes(i)) return [];
     const by = kicker(best, s);
-    return [by ? `${name(i)} had the same, but the ${by} beside it wins.` : `${name(i)} had ${describe(s)}.`];
+    return [by ? `${name(i)} had the same, but the ${by} beside it wins.` : `${name(i)} had ${kindOf(s) ? describe(s) : `nothing, just ${describe(s)}`}.`];
   });
   for (const p of side) out.push(`${p.winners.map(name).join(' and ')} also won ${p.amount} in a side pot, from chips the shorter stacks couldn’t match.`);
   return out;
@@ -130,28 +146,33 @@ function reveal(r: Round): string | undefined {
   return `${name} had ${theirs}${them > me ? ', and folded the better hand!' : '.'}`;
 }
 
+/** Your bluff, called one-on-one: the one moment that shows who not to bluff. */
+function caught(r: Round): string | undefined {
+  const hand = handAt(r);
+  if (hand.size !== 2 || !hand.showdown || kindOf(hand.scores()[YOU] as number) > 0 || (hand.finalStacks()[YOU] as number) >= (r.start.stacks[YOU] as number)) return undefined;
+  const at = r.actions.findLastIndex((_, i) => handAt(r, i).toAct === YOU);
+  const { board } = handAt(r, at);
+  return (r.actions[at] as number) > 0 && board.length ? `Your bluff got called. ${playerAt(r, 1).about}` : undefined;
+}
+
 /** Bet sizes and a slider, in place of the three buttons. */
-function sizer(hand: Hand, done: (a: Action) => void, back: () => void): Child {
-  const { minRaise, maxRaise, pot, toCall, high } = hand;
+function sizer(hand: Hand, wanted: Action | undefined, done: (a: Action) => void, back: () => void): Child {
+  const { minRaise, maxRaise } = hand;
   const fit = (n: number) => Math.max(minRaise, Math.min(maxRaise, Math.round(n)));
-  const of = (part: number) => fit(high + (pot + toCall) * part);
-  const presets: [string, number][] = hand.street === PREFLOP
-    ? [['Smallest', minRaise], ['Usual', fit(high * 3 + Math.max(0, pot - high - 3))], ['Pot', of(1)], ['All in', maxRaise]]
-    : [['Half pot', of(0.5)], ['Two thirds', of(0.67)], ['Pot', of(1)], ['All in', maxRaise]];
-  const to = signal(presets[1]?.[1] ?? minRaise);
+  const [usual = minRaise, bigger = maxRaise] = sizes(hand);
+  const presets: [string, number][] = hand.high ? [['Smallest', minRaise], ['Usual', usual], ['All in', maxRaise]] : [['Half the pot', usual], ['The pot', bigger], ['All in', maxRaise]];
+  const to = signal(wanted ?? usual);
   // Even steps on the slider multiply the bet, so the small sizes people use aren't squeezed into one corner.
   const ratio = Math.log(maxRaise / minRaise);
   const slider: HTMLInputElement = h('input', { type: 'range', id: 'size', min: 0, max: 100, step: 1, value: () => (ratio ? Math.round((Math.log(to() / minRaise) / ratio) * 100) : 100), 'aria-label': 'How much', 'aria-valuetext': () => String(to()), oninput: (): void => to.set(fit(minRaise * Math.exp((ratio * Number(slider.value)) / 100))) });
   return h(
     'div',
     { class: 'sizer' },
-    h('div', { class: 'choice' }, presets.map(([name, n]) => h('button', { type: 'button', 'aria-pressed': () => String(to() === n), onclick: () => to.set(n) }, name))),
+    h('div', { class: 'choice' }, presets.map(([name, n]) => h('button', { type: 'button', 'aria-pressed': () => String(to() === n), onclick: () => to.set(n) }, h('b', null, name), h('small', null, String(n))))),
     slider,
     h('div', { class: 'acts' }, iconButton('back', 'Back', back), h('button', { type: 'button', class: 'act', onclick: () => done(to.peek()) }, () => actionLabel(hand, to()))),
   );
 }
-
-const NOUN = (hand: Hand, a: Action): string => (a === FOLD ? 'fold' : a === CALL ? (hand.toCall ? 'call' : 'check') : hand.high ? 'raise' : 'bet');
 
 /** `who` for a one-on-one match; left out, the big table. */
 export function playScreen(who?: PlayerId): Child {
@@ -166,6 +187,10 @@ export function playScreen(who?: PlayerId): Child {
   const coached = settings.peek().coach === 'on';
   const helping = signal(false);
   const sizing = signal(false);
+  /** The size the coach suggested when it stopped the last choice. */
+  const wanted = signal<Action | undefined>(undefined);
+  /** All in and cards still to come: how many are out. */
+  const dealt = signal<number | undefined>(undefined);
   const looking = signal(false);
   const about = signal<number | undefined>(undefined);
   const advice = signal<Judgement | undefined>(undefined);
@@ -174,7 +199,7 @@ export function playScreen(who?: PlayerId): Child {
   /** A choice the coach stopped, not played yet. */
   const stopped = signal<{ readonly action: Action; readonly j: Judgement } | undefined>(undefined);
   /** What was right about your last choice. */
-  const praise = signal<string | undefined>(undefined);
+  const praise = signal<{ readonly text: string; readonly good: boolean } | undefined>(undefined);
   /** Whether you went ahead with a bad one this hand. */
   const insisted = signal(false);
   const result = signal<Played | undefined>(undefined);
@@ -198,9 +223,24 @@ export function playScreen(who?: PlayerId): Child {
       sizing.set(false);
       stopped.set(undefined);
       advice.set(undefined);
-      set({ ...s, round: { ...s.round, actions: [...s.round.actions, action] } });
+      wanted.set(undefined);
+      const seen = boardOf(s.round).length;
+      const next = { ...s, round: { ...s.round, actions: [...s.round.actions, action] } };
+      if (handAt(next.round).showdown && seen < 5) dealt.set(seen);
+      set(next);
     });
     carryOn();
+    if (dealt.peek() !== undefined) runOut();
+  };
+
+  /** One card at a time, with both hands face up. */
+  const runOut = () => {
+    timer = setTimeout(() => {
+      const n = dealt.peek();
+      if (n === undefined) return;
+      dealt.set(n === 0 ? 3 : n < 5 ? n + 1 : undefined);
+      if (n < 5) runOut();
+    }, SUSPENSE);
   };
 
   const note = computed((): Note | undefined => {
@@ -214,7 +254,7 @@ export function playScreen(who?: PlayerId): Child {
     const r = session.peek().round;
     const now = current();
     const told = untracked(note);
-    let good: string | undefined;
+    let good: { text: string; good: boolean } | undefined;
     if (coached) {
       checking.set(true);
       const j = await ask(r, r.actions.length, action);
@@ -227,12 +267,17 @@ export function playScreen(who?: PlayerId): Child {
           checking.set(false);
           sizing.set(false);
           helping.set(false);
+          looking.set(false);
+          wanted.set(j.best > 0 ? j.best : undefined);
           stopped.set({ action, j });
         });
         return;
       }
-      const same = v.best.action === action || (v.best.action > 0 && action > 0);
-      good = v.mistake ? undefined : same ? `Good ${NOUN(now, action)}. ${because(now, j, rivalName)}` : `That was close. ${doing(now, v.best.action)} is about as good.`;
+      const tip = `bluff-${who}`;
+      const teach = rivalName && now.board.length && missedBluff(j, action) && !settings.peek().told.includes(tip);
+      if (teach) change({ told: [...settings.peek().told, tip] });
+      const text = teach ? `That’s safe. But ${rivalName} folds to a ${now.high ? 'raise' : 'bet'} here ${times(v.best.folds ?? 0)}, so even a bluff would pay.` : v.mistake ? undefined : praiseFor(now, j, action, rivalName);
+      good = text ? { text, good: !v.missed } : undefined;
     }
     batch(() => {
       checking.set(false);
@@ -271,17 +316,19 @@ export function playScreen(who?: PlayerId): Child {
   const finish = async (r: Round) => {
     const before = hands.peek().find((p) => p.id === r.id);
     if (before) return result.set(before);
+    // Counted before anything has to wait, and marked, so it happens once however you leave.
+    const m = match();
+    const left = handAt(r).finalStacks();
+    if (who && left.includes(0) && m.session?.round.id === r.id && m.session.warmup === undefined && !m.session.counted) {
+      const done: Session = { ...m.session, counted: true };
+      session.set(done);
+      change({ matches: { ...settings.peek().matches, [who]: { won: m.won + (left[1] ? 0 : 1), lost: m.lost + (left[1] ? 1 : 0), session: done } } });
+    }
     const turns = yourTurns(r);
     const judged = await Promise.all(turns.map((at) => ask(r, at, r.actions[at])));
     if (hands.peek().some((p) => p.id === r.id)) return;
     const played: Played = { ...r, at: Date.now(), judged: Object.fromEntries(turns.map((at, i) => [at, judged[i] as Judgement])), looked: false };
     keep(played);
-    // Counted here, where each hand passes exactly once.
-    const left = handAt(r).finalStacks();
-    if (who && left.includes(0) && match().session?.round.id === r.id && match().session?.warmup === undefined) {
-      const m = match();
-      change({ matches: { ...settings.peek().matches, [who]: { ...m, won: m.won + (left[1] ? 0 : 1), lost: m.lost + (left[1] ? 1 : 0) } } });
-    }
     if (!gone && session.peek().round.id === r.id) result.set(played);
   };
 
@@ -323,15 +370,15 @@ export function playScreen(who?: PlayerId): Child {
     const p = result();
     const end = ended();
     const left = now.finalStacks()[YOU] as number;
-    const lines = [...details(r), reveal(r)].filter(Boolean).join(' ');
+    const lines = [...details(r), reveal(r), caught(r)].filter(Boolean).join(' ');
     const warm = session().warmup;
     return h(
       'div',
-      { class: 'stack', 'aria-live': 'polite' },
+      { class: 'stack' },
       end === 'won' ? h('h2', null, `You beat ${playerAt(r, 1).name}!`) : end === 'lost' ? h('h2', null, `${playerAt(r, 1).name} has all your chips`) : null,
       end ? h('p', null, `${outcome(r)}.`) : h('h2', null, outcome(r)),
       lines ? h('p', null, lines) : null,
-      praise() ? h('p', { class: 'praise' }, praise()) : null,
+      well(),
       insisted() || !coached ? (p && luck(p) ? h('p', null, luck(p)) : null) : p && netOf(p) < 0 && luck(p) ? h('p', null, luck(p)) : null,
       end === 'won' ? h('p', { class: 'learned' }, playerAt(r, 1).learned) : end === 'lost' ? h('p', null, 'One match is mostly luck. Play again: over a few, the better player comes out ahead.') : null,
       warm === OPENING.length - 1 ? h('p', { class: 'learned' }, `That’s the warm-up. Now the cards are random and it counts: ${DUEL} chips each, and whoever takes them all wins.`) : null,
@@ -340,26 +387,38 @@ export function playScreen(who?: PlayerId): Child {
     );
   };
 
+  const well = (): Child => (praise() ? h('p', { class: praise()?.good ? 'praise' : 'muted' }, praise()?.text) : null);
+
+  /** Everyone's all in: what each has as the cards come. */
+  const watching = (n: number): Child => {
+    const r = round();
+    const now = hand();
+    const board = boardOf(r).slice(0, n);
+    return h('div', { class: 'stack' }, h('h2', null, 'All in. Cards up!'), now.stacks.map((_, i) => (now.folded[i] ? null : h('p', null, `${i === YOU ? 'You have' : `${playerAt(r, i).name} has`} ${holding(now, i, board)}.`))));
+  };
+
   const panel = (): Child => {
     const now = hand();
     const r = round();
     if (looking()) return h('div', { class: 'stack' }, h('div', { class: 'bar-line' }, h('h2', null, 'What beats what'), iconButton('close', 'Close', () => looking.set(false))), orderList(now.board.length && !now.folded[YOU] ? kindOf(score([...now.hole(YOU), ...now.board])) : undefined));
     const seat = about();
     const them = seat === undefined ? null : h('p', { class: 'note about' }, playerAt(r, seat).about);
+    const n = dealt();
+    if (n !== undefined) return watching(n);
     if (now.over) return over();
     const lines = story(r);
-    const well = praise() ? h('p', { class: 'praise' }, praise()) : null;
     if (now.toAct !== YOU) {
-      return h('div', { class: 'stack', 'aria-live': 'polite' }, h('p', { class: 'story' }, lines.length ? lines.slice(-3).map((l) => h('span', null, l)) : h('span', null, 'New hand. The blinds are in.')), well, them);
+      return h('div', { class: 'stack' }, h('p', { class: 'story' }, lines.length ? lines.slice(-3).map((l) => h('span', null, l)) : h('span', null, 'New hand. The blinds are in.')), well(), them);
     }
     const bad = stopped();
     if (bad) {
-      const best = verdict(bad.j, bad.action).best.action;
+      const { best, oversized } = verdict(bad.j, bad.action);
+      const why = because(now, bad.j, rivalName, bad.action);
       return h(
         'div',
         { class: 'stack', role: 'alert' },
-        h('h2', null, `Wait. ${doing(now, best)} is better`),
-        bad.j.toCall && now.board.length ? odds(bad.j, because(now, bad.j, rivalName)) : h('p', null, because(now, bad.j, rivalName)),
+        h('h2', null, oversized ? 'Wait. That’s far more than you need' : `Wait. ${doing(now, best.action)} is better`),
+        bad.j.toCall && now.board.length && !oversized ? odds(bad.j, why) : h('p', null, why),
         who && now.board.length ? h('p', { class: 'muted' }, playerAt(r, 1).about) : null,
       );
     }
@@ -367,53 +426,61 @@ export function playScreen(who?: PlayerId): Child {
     // What costs something to know. Folds, checks and new cards are plain to see on the table.
     const since = lines.slice(lines.findLastIndex((l) => l.startsWith('You ')) + 1).filter((l) => !/ (folds|checks|dealt)$/.test(l));
     const warm = session().warmup;
-    const say = warm === undefined ? note()?.text : OPENING[warm]?.say[now.street];
+    const told = note();
+    const say = warm === undefined ? told?.text : OPENING[warm]?.say[now.street];
     const draw = coming(now, YOU);
     // Before the flop the price alone misleads, unless it's for everything.
     const priced = now.toCall > 0 && (now.board.length > 0 || now.toCall === now.stacks[YOU]);
     return h(
       'div',
       { class: 'stack' },
-      well,
+      well(),
       since.length ? h('p', { class: 'muted' }, `${since.join('. ')}.`) : null,
       h('h2', null, `You have ${holding(now)}`),
       now.board.length ? null : h('p', null, startLine(now)),
-      draw ? h('p', null, `${draw.count} cards would make you ${draw.what}.`) : null,
+      draw ? h('p', null, draw.what === 'a flush' ? `One more ${suitName(now)} makes you a flush, and ${draw.count} are still out there.` : `${draw.count} cards would make you ${draw.what}.`) : null,
       priced ? (j ? odds(j) : h('p', { class: 'note', role: 'status' }, 'Working out your chances…')) : now.board.length ? h('p', null, j ? standing(j) : '\u00a0') : null,
-      say ? h('p', { class: 'say-note' }, say) : null,
+      say ? h('p', { class: 'say-note' }, told?.word ? h('b', null, `${told.word}. `) : null, say, told?.story ? h('span', null, told.story) : null) : null,
       them,
       helping() ? (j ? h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), h('p', null, because(now, j, rivalName)), likely(r, j)) : h('p', { class: 'note', role: 'status' }, 'Thinking…')) : h('div', { class: 'actions' }, quiet('hint', 'What would you do?', () => { helping.set(true); showAnswer(); })),
     );
   };
 
+  const raise = () => {
+    const now = current();
+    if (now.minRaise === now.maxRaise) void choose(now.maxRaise);
+    else sizing.set(true);
+  };
+
   const buttons = (): Child => {
     const now = hand();
-    if (looking()) return null;
+    if (looking() || dealt() !== undefined) return null;
     if (now.over) {
       const end = ended();
-      if (end === 'won') return primary(nextRival ? `Play ${PLAYERS[nextRival].name}` : 'Try the big table', () => { location.hash = nextRival ? `#match-${nextRival}` : '#table'; });
+      if (end === 'won') return [quiet('retry', 'Play again', nextHand), primary(nextRival ? `Play ${PLAYERS[nextRival].name}` : 'Try the big table', () => { location.hash = nextRival ? `#match-${nextRival}` : '#table'; })];
       return primary(end ? 'Play again' : session().warmup === OPENING.length - 1 ? 'Start the match' : 'Next hand', nextHand);
     }
     if (now.toAct !== YOU) return null;
     if (stopped()) return [h('button', { type: 'button', class: 'quiet', onclick: insist }, `${actionLabel(now, stopped()?.action ?? CALL)} anyway`), primary('Choose again', () => stopped.set(undefined))];
-    if (sizing()) return sizer(now, (a) => void choose(a), () => sizing.set(false));
+    if (sizing()) return sizer(now, wanted.peek(), (a) => void choose(a), () => sizing.set(false));
     const button = (label: string, means: string, go: () => void) => h('button', { type: 'button', class: 'act', disabled: checking, onclick: go }, h('b', null, label), h('small', null, means));
     return h(
       'div',
       { class: 'acts' },
       now.toCall ? button('Fold', 'give up', () => void choose(FOLD)) : null,
       button(actionLabel(now, CALL), now.toCall ? 'stay in' : 'free', () => void choose(CALL)),
-      now.canRaise ? button(now.high ? 'Raise' : 'Bet', now.high ? 'ask for more' : 'make them pay', () => (now.minRaise === now.maxRaise ? void choose(now.maxRaise) : sizing.set(true))) : null,
+      now.canRaise ? button(now.high ? 'Raise' : 'Bet', now.high ? 'ask for more' : 'make them pay', raise) : null,
     );
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || sizing.peek() || stopped.peek() || looking.peek()) return;
+    if (e.key === 'Escape') return batch(() => { sizing.set(false); looking.set(false); });
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || sizing.peek() || stopped.peek() || looking.peek() || checking.peek() || dealt.peek() !== undefined) return;
     const now = current();
     const mine = now.toAct === YOU;
     if (e.key === 'f' && mine && now.toCall) void choose(FOLD);
     else if (e.key === 'c' && mine) void choose(CALL);
-    else if (e.key === 'r' && mine && now.canRaise) sizing.set(true);
+    else if (e.key === 'r' && mine && now.canRaise) raise();
     else if (e.key === 'n' && now.over && !ended()) nextHand();
   };
   addEventListener('keydown', onKey);
@@ -421,10 +488,11 @@ export function playScreen(who?: PlayerId): Child {
 
   const board = () => {
     const r = round();
-    const count = boardOf(r).length;
+    const n = dealt();
+    const count = n ?? boardOf(r).length;
     const fresh = Math.max(0, count - shownBoard);
     shownBoard = count;
-    return felt({ round: r, fresh, reveal: Boolean(who) && handAt(r).over }, (seat) => about.set(about.peek() === seat ? undefined : seat));
+    return felt({ round: r, fresh, dealt: n, reveal: Boolean(who) && handAt(r).over }, (seat) => about.set(about.peek() === seat ? undefined : seat));
   };
   // A new question starts at the top of its panel, not where the last one was left.
   effect(() => {
@@ -440,9 +508,35 @@ export function playScreen(who?: PlayerId): Child {
   const tug = (): Child => {
     if (!who || session().warmup !== undefined) return null;
     const now = hand();
-    const mine = ((now.over ? now.finalStacks()[YOU] : (now.stacks[YOU] as number) + (now.paid[YOU] as number)) as number) / (DUEL * 2);
-    return h('div', { class: 'tug', role: 'img', 'aria-label': `You have ${Math.round(mine * DUEL * 2)} of the ${DUEL * 2} chips` }, h('i', { style: `width:${mine * 100}%` }));
+    const mine = (now.over && dealt() === undefined ? now.finalStacks()[YOU] : (now.stacks[YOU] as number) + (now.paid[YOU] as number)) as number;
+    return h('div', { class: 'tug' }, h('span', null, `You ${mine}`), h('div', { class: 'tug-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${(mine / (DUEL * 2)) * 100}%` })), h('span', null, `${rivalName} ${DUEL * 2 - mine}`));
   };
+  /** For screen readers, which miss words that arrive along with their box. */
+  const spoken = (): string => {
+    const now = hand();
+    if (dealt() !== undefined) return 'All in. The cards are being dealt.';
+    if (now.over) return `${outcome(round())}.`;
+    if (now.toAct !== YOU || stopped()) return '';
+    const lines = story(round());
+    return [...lines.slice(lines.findLastIndex((l) => l.startsWith('You ')) + 1), `Your turn. You have ${holding(now)}`, now.toCall ? `${now.toCall} to call` : 'You can check'].join('. ');
+  };
+  const bar = h('div', { class: 'study-bar', tabindex: -1 }, buttons);
+  let tapped = -Infinity;
+  let keyed = false;
+  bar.addEventListener('click', (e) => {
+    keyed = e.detail === 0;
+    if (!keyed && e.timeStamp - tapped < DOUBLE_TAP && !(e.target as Element).closest('.choice, input')) e.stopPropagation();
+    else tapped = e.timeStamp;
+  }, true);
+  // The buttons are new each time. Keep the keyboard beside them, not back at the top of the page.
+  effect(() => {
+    round();
+    stopped();
+    sizing();
+    looking();
+    dealt();
+    if (keyed) requestAnimationFrame(() => { if (document.activeElement === document.body) bar.focus({ preventScroll: true }); });
+  });
   // Keep the deal before anyone acts, or a reload would deal again.
   save(session.peek());
   carryOn();
@@ -452,6 +546,7 @@ export function playScreen(who?: PlayerId): Child {
     h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'Leave the table', '#today'), h('h1', null, title), h('span', { class: 'count' }, () => (who && session().warmup === undefined ? `Hand ${session().count}` : '')), iconButton('order', 'What beats what', () => looking.set(!looking.peek()))), tug),
     h('div', { class: 'study-board' }, board),
     h('div', { class: 'study-side' }, panel),
-    h('div', { class: 'study-bar' }, buttons),
+    bar,
+    h('p', { class: 'unseen', 'aria-live': 'polite' }, spoken),
   );
 }

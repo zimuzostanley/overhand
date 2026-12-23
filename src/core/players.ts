@@ -28,7 +28,7 @@ export interface Player {
 
 export const PLAYERS = {
   robin: { name: 'Robin', about: 'Robin calls with almost anything and hardly ever folds.', learned: 'When someone won’t fold, bet your good cards and never bluff.', style: { loose: 0.6, bold: 0.2, bluff: 0.02, sticky: 0.42 } },
-  noor: { name: 'Noor', about: 'Noor waits for good cards, and hardly ever bets without them.', learned: 'When a careful player bets, believe it and let go.', style: { loose: 0.17, bold: 0.6, bluff: 0.02, sticky: -0.05 } },
+  noor: { name: 'Noor', about: 'Noor waits for good cards, and hardly ever bets without them.', learned: 'When a careful player bets, they usually have it. Without something strong yourself, let go.', style: { loose: 0.17, bold: 0.6, bluff: 0.02, sticky: -0.05 } },
   kit: { name: 'Kit', about: 'Kit bets and raises all the time, often with nothing.', learned: 'When someone bets with anything, a fair hand is enough to call.', style: { loose: 0.45, bold: 0.95, bluff: 0.75, sticky: 0.02 } },
   alex: { name: 'Alex', about: 'Alex likes to see the flop, then gives up without a good hand.', learned: 'When someone gives up easily, bet, even with nothing.', style: { loose: 0.42, bold: 0.35, bluff: 0.05, sticky: -0.24 } },
   sam: { name: 'Sam', about: 'Sam plays good cards, bets them, and mixes in a few bluffs.', learned: 'Against someone solid, think about the price and pick your moments.', style: { loose: 0.26, bold: 0.7, bluff: 0.16, sticky: 0 } },
@@ -78,13 +78,17 @@ export function lean(spot: Spot, style: Style, rank: number, outs: number, out: 
   if (spot.street === PREFLOP) {
     // Fewer players means more hands are worth playing; so does acting late.
     const crowd = spot.seats === 2 ? 2.6 : 1 + (6 - spot.seats) * 0.17;
-    const share = 1 - (1 - style.loose) ** (crowd * (1.25 - 0.09 * spot.behind));
+    const late = 1.25 - 0.09 * spot.behind;
+    const share = 1 - (1 - style.loose) ** (crowd * late);
     if (!spot.raised) {
-      fold = spot.toCall ? 1 - above(rank, 1 - share, 0.03) : 0;
+      // One-on-one the cheap look is worth it with nearly anything, even to someone careful.
+      const cheap = spot.seats === 2 ? 1 - (1 - style.loose) ** (9 * late) : share;
+      fold = spot.toCall ? 1 - above(rank, 1 - cheap, 0.03) : 0;
       raise = above(rank, 1 - share * (0.25 + 0.65 * style.bold), 0.04) * (0.3 + 0.7 * style.bold);
     } else {
       const price = spot.toCall / (spot.pot + spot.toCall);
-      const keep = share * (0.95 + 2.5 * style.sticky) * (1 + Math.max(0, 0.33 - price) * 1.8) / (1 + spot.toCall / BIG_BLIND / 11);
+      // Giving up easily is for after the flop: paying to see one is a matter of how many hands someone likes.
+      const keep = share * (0.95 + 2.5 * Math.max(0, style.sticky)) * (1 + Math.max(0, 0.33 - price) * 1.8) / (1 + spot.toCall / BIG_BLIND / 11);
       fold = 1 - above(rank, 1 - keep, 0.02);
       raise = above(rank, 1 - keep * (0.08 + 0.25 * style.bold), 0.02) * (0.3 + 0.6 * style.bold);
     }

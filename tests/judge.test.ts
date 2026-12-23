@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, parse, without } from '../src/core/cards.ts';
-import { actionLabel, against, because, coming, habitOf } from '../src/core/explain.ts';
+import { actionLabel, against, because, habitOf } from '../src/core/explain.ts';
 import { CALL, DUEL, FOLD, Hand, replay, RIVER, type Action, type Start } from '../src/core/hand.ts';
 import { judge, verdict, type Judgement } from '../src/core/judge.ts';
+import { coming } from '../src/core/outs.ts';
 import { OPENING, openingCards, openingMove } from '../src/core/opening.ts';
 import { decide, PLAYERS, STEADY } from '../src/core/players.ts';
 import { draw, seeded } from '../src/core/random.ts';
@@ -140,5 +141,47 @@ describe('the coach', () => {
     expect(because(hand, j)).not.toBe('');
     expect(habitOf(hand, CALL, FOLD)).toBe('loose');
     expect(actionLabel(hand, CALL)).toBe('Call 6');
+  });
+  it('stops an all-in that risks far more than it could win, and says so', () => {
+    const { j, hand } = ask('Kd 7h 9c 4d 2c 7s 9h Js 3c', [], 'noor');
+    const all = judge({ start: { stacks: [200, 200], button: 0, cards: parse('Kd 7h 9c 4d 2c 7s 9h Js 3c') }, actions: [], styles: [undefined, PLAYERS.noor.style], also: 200 });
+    expect(j.best).toBeGreaterThan(0);
+    expect(verdict(all, 200)).toMatchObject({ mistake: true, oversized: true });
+    expect(because(hand, all, 'Noor', 200)).toMatch(/risk 199 to win 3/);
+  });
+  it('never stops anyone for not bluffing, or for betting when ahead', () => {
+    const random = seeded(4);
+    let missed = 0;
+    for (let g = 0; g < 10; g++) {
+      const who = [PLAYERS.alex, PLAYERS.noor][g % 2]!;
+      const start = { stacks: [DUEL, DUEL], button: g % 2, cards: draw(DECK, 9, random) };
+      const hand = new Hand(start);
+      const actions: Action[] = [];
+      while (!hand.over) {
+        if (hand.toAct === 0) {
+          const j = judge({ start, actions, styles: [undefined, who.style] });
+          const best = j.options.find((o) => o.action === j.best)!;
+          if (best.action > 0 && best.called! < 0.5 && !hand.toCall) {
+            expect(verdict(j, CALL).mistake).toBe(false);
+            missed += Number(verdict(j, CALL).missed);
+          }
+          for (const o of j.options) if (o.action > 0 && o.called! >= 0.5 && verdict(j, o.action).mistake) expect(verdict(j, o.action).oversized).toBe(true);
+        }
+        const a = decide(hand, hand.toAct ? who.style : STEADY, hand.board.length ? strengths(hand.board) : undefined, random);
+        actions.push(a);
+        hand.act(a);
+      }
+    }
+    expect(missed).toBeGreaterThan(0);
+  });
+  it('folds weak hands at a full table, and never stops anyone from folding them', () => {
+    const styles = [undefined, ...Object.values(PLAYERS).map((p) => p.style)];
+    for (const two of ['Qd 8c', 'Qd Th', 'Jd 2c', 'Kd 7c']) {
+      const mine = parse(two);
+      const start = { stacks: Array.from({ length: 6 }, () => 200), button: 3, cards: [...mine, ...without(mine).slice(0, 15)] };
+      const j = judge({ start, actions: [], styles });
+      expect(j.best, two).toBe(FOLD);
+      expect(verdict(j, FOLD).mistake).toBe(false);
+    }
   });
 });

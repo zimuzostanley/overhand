@@ -1,23 +1,43 @@
-// Rules, told once, the first time they matter.
+// Rules and words, told once, the first time they matter.
+import { kindOf, score } from '../core/evaluate.ts';
 import { BIG_BLIND, FLOP, PREFLOP, RIVER, TURN, type Hand } from '../core/hand.ts';
+import { wordOf } from '../core/words.ts';
 import { YOU } from './history.ts';
 
 export interface Note {
   readonly id: string;
   readonly text: string;
+  /** The word it explains, and the story behind it. */
+  readonly word?: string;
+  readonly story?: string;
 }
+
+const named = (id: string): Note => {
+  const w = wordOf(id);
+  return { id, word: w.word, text: w.means, story: w.story };
+};
 
 /** What's worth explaining at your turn, most pressing first. */
 export function noteFor(hand: Hand, told: readonly string[]): Note | undefined {
-  const all: (Note & { readonly when: boolean })[] = [
-    { id: 'all-in', when: hand.toCall > 0 && hand.toCall === hand.stacks[YOU], text: 'Calling here takes every chip you have. That’s going all in. You can’t be made to fold after that, and you can only win as much from each player as you put in.' },
-    { id: 'crowd', when: hand.size > 2, text: 'With more players at the table, somebody usually has something. Play fewer hands than you did one-on-one, and fold the rest.' },
-    { id: 'raised', when: hand.street === PREFLOP && hand.high > BIG_BLIND, text: 'A raise means you must pay more to stay in. Match it, raise again, or fold.' },
-    { id: 'price', when: hand.street > PREFLOP && hand.toCall > 0, text: 'The bar is how often you win. The mark is how often you need to, for this price. If the bar gets past it, pay.' },
-    { id: 'blinds', when: hand.street === PREFLOP, text: `Someone always pays 1 and someone 2 before the cards come. They’re called blinds, and you take turns. Without them you could wait for aces all day.` },
-    { id: 'flop', when: hand.street === FLOP, text: 'These three cards are called the flop, and everyone shares them.' },
-    { id: 'turn', when: hand.street === TURN, text: 'The fourth card is called the turn.' },
-    { id: 'river', when: hand.street === RIVER, text: 'The fifth and last card is called the river.' },
+  const early = hand.street === PREFLOP;
+  const made = early ? 0 : kindOf(score([...hand.hole(YOU), ...hand.board]));
+  // With a price to think about, the words can wait for a quieter turn.
+  const quiet = early || !hand.toCall;
+  const all: readonly (readonly [when: boolean, note: Note])[] = [
+    [hand.toCall > 0 && hand.toCall === hand.stacks[YOU], named('all-in')],
+    [hand.size > 2, { id: 'crowd', text: 'With more players at the table, somebody usually has something. Play fewer hands than you did one-on-one, and fold the rest.' }],
+    [early && hand.high > BIG_BLIND, { id: 'raised', text: 'A raise means you must pay more to stay in. Match it, raise again, or fold.' }],
+    [!early && hand.toCall > 0, { id: 'price', text: 'The bar is how often you’d win. The mark is how often you need to, at this price. Short of the mark, fold. Well past it, pay.' }],
+    [quiet && made === 5, named('flush')],
+    [quiet && made === 6, named('full')],
+    [early, named('blinds')],
+    [early, named('button')],
+    [quiet && hand.street === FLOP, named('flop')],
+    [quiet && hand.street === TURN, named('turn')],
+    [quiet && hand.street === RIVER, named('river')],
+    [quiet && !early, named('pot')],
+    [early && hand.toCall > 0, named('call')],
+    [!early && !hand.toCall, named('bluff')],
   ];
-  return all.find((n) => n.when && !told.includes(n.id));
+  return all.find(([when, n]) => when && !told.includes(n.id))?.[1];
 }

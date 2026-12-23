@@ -7,7 +7,7 @@ export const SMALL_BLIND = 1;
 export const BIG_BLIND = 2;
 export const BUY_IN = 200;
 /** What each side starts a one-on-one match with. */
-export const DUEL = 60;
+export const DUEL = 40;
 
 /** An action is a number: FOLD, CALL (a check when it's free), or the total to raise to. */
 export type Action = number;
@@ -165,7 +165,9 @@ export class Hand {
     for (let k = 1; k <= n; k++) {
       const seat = (this.toAct + k) % n;
       if (this.folded[seat] || this.stacks[seat] === 0) continue;
-      const behind = (this.bets[seat] as number) < this.high;
+      // Facing only players who are all in, there's nothing to pay beyond what they have.
+      const against = withChips > 1 ? this.high : Math.max(...this.bets.filter((_, i) => i !== seat && !this.folded[i]));
+      const behind = (this.bets[seat] as number) < against;
       if (behind || (!this.acted[seat] && withChips > 1)) {
         this.toAct = seat;
         return;

@@ -35,12 +35,12 @@
   --s4: 20px;
   --s5: 32px;
   --s6: 56px;
-  --display: 700 24px/29px var(--font);
-  --title: 700 20px/26px var(--font);
-  --body: 400 16px/24px var(--font);
-  --strong: 600 16px/22px var(--font);
-  --small: 400 14px/20px var(--font);
-  --tiny: 600 12px/18px var(--font);
+  --display: 700 1.5rem/1.8125rem var(--font);
+  --title: 700 1.25rem/1.625rem var(--font);
+  --body: 400 1rem/1.5rem var(--font);
+  --strong: 600 1rem/1.375rem var(--font);
+  --small: 400 0.875rem/1.25rem var(--font);
+  --tiny: 600 0.75rem/1.125rem var(--font);
   --font: 'Hanken Grotesk Variable', system-ui, sans-serif;
 }
 :root[data-theme='dark'] {
@@ -64,6 +64,6 @@
 @media (min-width: 900px) {
   :root {
     --control: 40px;
-    --display: 700 38px/43px var(--font);
+    --display: 700 2.375rem/2.6875rem var(--font);
   }
 }

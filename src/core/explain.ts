@@ -1,12 +1,7 @@
 // The coach's words. Every number in them comes from the judgement; nothing is
 // said that wasn't worked out for this exact hand.
-import { without } from './cards.ts';
-import { kindOf, score } from './evaluate.ts';
 import { BIG_BLIND, CALL, FOLD, PREFLOP, RIVER, type Action, type Hand } from './hand.ts';
-import type { Judgement } from './judge.ts';
-import { verdict } from './judge.ts';
-
-const [STRAIGHT, FLUSH, STRAIGHT_FLUSH] = [4, 5, 8] as const;
+import { strong, verdict, type Judgement, type Option } from './judge.ts';
 
 export const percent = (x: number): string => {
   const p = Math.round(x * 100);
@@ -48,25 +43,6 @@ export function habitOf(hand: Hand, taken: Action, best: Action): Habit {
   return best === FOLD && hand.street === PREFLOP ? 'loose' : 'pushy';
 }
 
-/** The cards still to come that would make you a straight or better, and what they'd make. */
-export function coming(hand: Hand, seat: number): { readonly count: number; readonly what: string } | undefined {
-  const board = hand.board;
-  if (board.length < 3 || board.length > 4) return undefined;
-  const mine = [...hand.hole(seat), ...board];
-  if (kindOf(score(mine)) >= STRAIGHT) return undefined;
-  const made = { straight: 0, flush: 0 };
-  for (const c of without(mine)) {
-    const after = score([...mine, c]);
-    // One that lands for everybody is no help.
-    if (kindOf(after) < STRAIGHT || (board.length === 4 && score([...board, c]) === after)) continue;
-    if (kindOf(after) === STRAIGHT) made.straight++;
-    else if (kindOf(after) === FLUSH || kindOf(after) === STRAIGHT_FLUSH) made.flush++;
-  }
-  const count = made.straight + made.flush;
-  if (count < 4) return undefined;
-  return { count, what: made.straight && made.flush ? 'a straight or a flush' : made.flush ? 'a flush' : 'a straight' };
-}
-
 /** A chance the way people say it: "about 3 times in 10". */
 export function times(x: number): string {
   const n = Math.round(x * 10);
@@ -81,10 +57,12 @@ export function wins(x: number): string {
 
 /** Where you stand when there's nothing to pay, next to an even share. */
 export function standing(j: Judgement): string {
+  if (j.players === 2) {
+    const n = Math.round(j.chance * 10);
+    return `${n >= 8 ? 'Well ahead' : n > 5 ? 'Probably ahead' : n === 5 ? 'About even' : 'Probably behind'}: you’d ${wins(j.chance)}.`;
+  }
   const share = j.chance * j.players;
-  const k = share < 0.75 ? 0 : share < 1.2 ? 1 : share < 1.6 ? 2 : 3;
-  if (j.players === 2) return `${['Probably behind', 'About even', 'Probably ahead', 'Well ahead'][k]}: you’d ${wins(j.chance)}.`;
-  return `${['Less than your share', 'About your share', 'More than your share', 'Far more than your share'][k]}: with ${j.players} players, you’d ${wins(j.chance)}.`;
+  return `${share < 0.75 ? 'Less than your share' : share < 1.2 ? 'About your share' : share < 1.6 ? 'More than your share' : 'Far more than your share'}: with ${j.players} players, you’d ${wins(j.chance)}.`;
 }
 
 /** The chance beside the price, never closer than the words can tell apart. */
@@ -95,33 +73,56 @@ export function against(j: Judgement): string {
   return `${you}and ${need ? `need ${need}` : 'hardly need to'} at this price.`;
 }
 
-/** Why the best choice is best, in a breath or two. */
-export function because(hand: Hand, j: Judgement, rival?: string): string {
-  const { best } = verdict(j, CALL);
+/** Why the best choice is best, in a breath or two. `taken` is what was chosen instead. */
+export function because(hand: Hand, j: Judgement, rival?: string, taken?: Action): string {
+  const best = j.options.find((o) => o.action === j.best) as Option;
   const early = hand.street === PREFLOP;
-  const last = hand.street === RIVER;
-  const duel = hand.live === 2;
+  const duel = j.players === 2;
   const calls = rival ? `${rival} calls` : duel ? 'they call' : 'someone calls';
-  const letsGo = rival ? `${rival} folds` : duel ? 'They fold' : 'Everyone folds';
+  const gone = rival ? `${rival} folds` : duel ? 'They fold' : 'Everyone folds';
   const enough = j.chance >= j.price;
-  const raise = j.options.filter((o) => o.action > 0).sort((a, b) => b.worth - a.worth)[0];
+  const all = hand.toCall === hand.stacks[hand.toAct];
+  const other = j.options.find((o) => o.action === taken && o.action > 0);
+  const raise = other ?? j.options.filter((o) => o.action > 0).sort((a, b) => b.worth - a.worth)[0];
+  if (taken !== undefined && verdict(j, taken).oversized) return `You’d risk ${taken - j.already} to win ${j.pot}. ${doing(hand, best.action)} does the job for less.`;
   if (best.action === FOLD) {
+    if (early && hand.size > 2 && !all) return 'With this many players, somebody usually has better. Fold, and wait for stronger cards.';
     if (!enough) return against(j);
-    if (early) return hand.high > BIG_BLIND ? 'These cards aren’t strong enough to pay a raise for, and you’d often have to pay again later.' : 'Weak cards mostly end up second best, and second best is what costs you.';
-    return last ? 'It’s too close to be worth paying for.' : 'It looks close, but there’s more betting to come, and you’d have to pay again.';
+    if (early) return hand.high > BIG_BLIND ? 'These cards aren’t strong enough to pay a raise for. You’d often have to pay again later.' : 'Weak cards mostly end up second best, and second best is what costs you.';
+    return hand.street === RIVER ? 'It’s too close to be worth paying for.' : 'It looks close, but there’s more betting to come, and you’d have to pay again.';
   }
   if (best.action === CALL && j.toCall) {
+    if (other) return `If you raise and ${calls}, you’d ${wins(other.called ?? 0)}. Calling costs less and keeps you in.`;
     if (enough) return `${against(j)} ${early ? 'So it’s worth seeing more cards.' : 'So it’s worth paying.'}`;
-    return last ? 'It’s so close that it hardly matters.' : `${against(j)} But you’ll win more chips when your card comes, and that makes up for it.`;
+    if (early) return `It’s close, but there ${duel ? 'is only one player' : 'are few players'} to beat, so it’s worth a look.`;
+    return hand.street === RIVER ? 'It’s so close that it hardly matters.' : `${against(j)} But you’ll win more chips if your card comes, and that makes up for it.`;
   }
   if (best.action === CALL) {
     if (!raise || (raise.called ?? 0) >= 0.5) return 'Checking is free, and a bet wouldn’t win you much more here.';
     return `Checking is free. If you bet and ${calls}, you’d ${(raise.called ?? 0) < 0.05 ? '' : 'only '}${wins(raise.called ?? 0)}.`;
   }
   const { called = 0, folds = 0 } = best;
-  if (called > 0.5) return `Even when ${calls}, you ${wins(called)}. So get more chips in.`;
-  const risk = best.action - (hand.bets[hand.toAct] as number);
-  if (folds > risk / (risk + j.pot)) return `${letsGo} ${times(folds)}, and that alone makes it pay.`;
-  if (folds < 0.1) return `${rival ?? 'Someone'} will nearly always call, and you ${wins(called)}. That’s enough to make it pay.`;
-  return `It can win two ways. ${letsGo} ${times(folds)}, and otherwise you still ${wins(called)}.`;
+  if (called >= 0.5) return `Even when ${calls}, you ${wins(called)}. So get more chips in.`;
+  if (strong(best, j.players)) return `When ${calls}, you ${wins(called)}. With ${j.players} players, that’s more than your share.`;
+  const risk = best.action - j.already;
+  if (folds > risk / (risk + j.pot)) return `${gone} ${times(folds)}, and that alone makes it pay.`;
+  return `It can win two ways. ${gone} ${times(folds)}, and otherwise you still ${wins(called)}.`;
+}
+
+/** What was right about a choice, short enough to read on the way to the next one. */
+export function praise(hand: Hand, j: Judgement, action: Action, rival?: string): string | undefined {
+  const v = verdict(j, action);
+  const bet = hand.high ? 'raise' : 'bet';
+  if (action > 0 && v.best.action > 0) return strong(v.taken, j.players) ? `Good ${bet}. You’re probably ahead, so get paid.` : `Good ${bet}. ${rival ?? 'Someone'} often folds to that.`;
+  if (v.missed) return missedBluff(j, action) ? undefined : `That’s all right. ${doing(hand, v.best.action)} would win more on average.`;
+  if (v.best.action !== action) return hand.street === PREFLOP && hand.high === BIG_BLIND ? undefined : `That was close. ${doing(hand, v.best.action)} was just as good.`;
+  if (action === FOLD) return hand.street === PREFLOP ? 'Good fold. Save your chips for better cards.' : 'Good fold. It cost too much for your chances.';
+  if (hand.toCall) return 'Good call. The price was right.';
+  return hand.street > PREFLOP && j.chance * j.players < 0.9 ? 'Good check. Nothing worth betting yet.' : undefined;
+}
+
+/** Whether they fold so often that a bluff would clearly have paid. Worth pointing out, but only once. */
+export function missedBluff(j: Judgement, action: Action): boolean {
+  const v = verdict(j, action);
+  return v.missed && action <= 0 && v.best.action > 0 && !strong(v.best, j.players);
 }

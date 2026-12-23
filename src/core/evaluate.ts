@@ -132,5 +132,5 @@ export function kicker(better: number, worse: number): string | undefined {
 export function describeTwo(a: Card, b: Card): string {
   const [hi, lo] = [Math.max(rankOf(a), rankOf(b)), Math.min(rankOf(a), rankOf(b))];
   if (hi === lo) return `a pair of ${rankPlural(hi)}`;
-  return `${rankName(hi)}-${rankName(lo)}, ${suitOf(a) === suitOf(b) ? 'same suit' : 'two suits'}`;
+  return `${rankName(hi)}-${rankName(lo)}, ${suitOf(a) === suitOf(b) ? 'same suit' : 'different suits'}`;
 }

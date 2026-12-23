@@ -14,6 +14,11 @@ describe('a hand', () => {
     h.act(CALL);
     expect([h.street, h.toAct, h.board.length]).toEqual([1, 1, 3]);
   });
+  it('asks for nothing more when the other player is all in for less', () => {
+    expect(new Hand(deal([39, 1], 'As Ad Ks Kd')).showdown).toBe(true);
+    expect(new Hand(deal([1, 39], 'As Ad Ks Kd')).showdown).toBe(true);
+    expect(new Hand(deal([39, 2], 'As Ad Ks Kd')).toCall).toBe(1);
+  });
   it('has the button post the small blind and act first with two players', () => {
     const h = new Hand(deal([200, 200], 'As Ad Ks Kd'));
     expect([h.smallBlind, h.toAct]).toEqual([0, 0]);

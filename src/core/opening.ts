@@ -29,7 +29,7 @@ export const OPENING: readonly Opening[] = [
     button: 1,
     say: [
       'New cards, and not good ones. But you’ve already paid 2 and Robin has matched it, so seeing more is free.',
-      'None of these match your cards. You could still bet, and hope Robin gives up. Would Robin?',
+      'None of these match your cards. You could still bet with nothing, hoping Robin folds. That’s a bluff. Would Robin fold?',
       'Still nothing.',
       'Nothing. Sometimes the best thing you can do is lose as little as possible.',
     ],
@@ -39,8 +39,8 @@ export const OPENING: readonly Opening[] = [
     button: 0,
     bets: 4,
     say: [
-      'Two hearts. Remember that five cards of one suit make a flush, and a flush beats almost everything.',
-      'You need just one more heart. Robin wants 4 chips to see the next card. The bar is how often you win, and the mark is how often you need to.',
+      'Both your cards are hearts. Five cards of one suit are called a flush, and a flush beats almost everything.',
+      'Four hearts now. Robin wants 4 chips to see the next card. The bar is how often you’d win, and the mark is how often you need to.',
       'A heart. That’s your flush. Now, who calls with almost anything?',
       'Last card, and you still have the flush. One more bet?',
     ],

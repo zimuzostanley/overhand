@@ -6,7 +6,7 @@ import { habitOf, type Habit } from '../core/explain.ts';
 import { verdict, type Judgement } from '../core/judge.ts';
 import { PLAYERS, type PlayerId, type Player } from '../core/players.ts';
 import { signal } from './dom.ts';
-import { all, put } from './store.ts';
+import { all, hear, put, tell } from './store.ts';
 
 /** A hand as it was dealt and played. You are seat 0; players[0] is seat 1. */
 export interface Round {
@@ -31,10 +31,13 @@ export const hands = signal<readonly Played[]>([]);
 export async function loadHands(): Promise<void> {
   hands.set((await all('hands')).sort((a, b) => b.at - a.at));
 }
+const add = (p: Played) => hands.set([p, ...hands.peek().filter((x) => x.id !== p.id)].sort((a, b) => b.at - a.at));
+hear('hands', (p) => add(p as Played));
 
 export function keep(p: Played): void {
-  hands.set([p, ...hands.peek().filter((x) => x.id !== p.id)].sort((a, b) => b.at - a.at));
+  add(p);
   void put('hands', [p]);
+  tell('hands', p);
 }
 
 export interface Mistake {
@@ -86,7 +89,7 @@ export function titleOf(r: Round): string {
   const net = netOf(r);
   const what = net > 0 ? `Won ${net}` : net < 0 ? `Lost ${-net}` : 'Came out even';
   if (hand.folded[YOU]) return `${what}, folded ${streetName(foldedOn(r))}`;
-  if (!hand.showdown) return `${what}, everyone folded`;
+  if (!hand.showdown) return `${what}, ${hand.size === 2 ? `${playerAt(r, 1).name} folded` : 'everyone folded'}`;
   return `${what} with ${WITH[kindOf(hand.scores()[YOU] as number)]}`;
 }
 export const cardsOf = (r: Round): string => describeTwo(...handAt(r, 0).hole(YOU));

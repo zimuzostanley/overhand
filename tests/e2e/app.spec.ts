@@ -6,7 +6,18 @@ test.beforeEach(({ page }) => {
 
 /** The choices, once they can be pressed. */
 const acts = (page: Page) => page.locator('.study-bar .act:enabled');
-const next = (page: Page) => page.locator('.study-bar').getByRole('button', { name: /^(Next hand|Start the match|Play again|Play \w+)$/ });
+const next = (page: Page) => page.locator('.study-bar').getByRole('button', { name: /^(Next hand|Start the match|Play again|Play \w+)$/ }).last();
+/** Presses the button with the size on it, not so fast that it counts as a double tap. */
+const bet = async (page: Page) => {
+  await page.waitForTimeout(350);
+  await page.locator('.sizer .act').click();
+};
+/** Goes ahead, after long enough to have read why not. */
+const insist = async (page: Page) => {
+  await anyway(page).waitFor();
+  await page.waitForTimeout(350);
+  await anyway(page).click();
+};
 const anyway = (page: Page) => page.getByRole('button', { name: /anyway$/ });
 /** Skips the warm-up: as if Robin had been played before. */
 async function known(page: Page, extra: object = {}): Promise<void> {
@@ -36,7 +47,7 @@ async function playOut(page: Page): Promise<void> {
   for (let i = 0; i < 30; i++) {
     await acts(page).first().or(next(page)).or(anyway(page)).first().waitFor({ timeout: 20_000 });
     if (await next(page).count()) return;
-    if (await anyway(page).count()) await anyway(page).click();
+    if (await anyway(page).count()) await insist(page);
     else await acts(page).filter({ hasText: /Call|Check/ }).click();
     await page.waitForTimeout(120);
   }
@@ -47,7 +58,10 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await page.goto('/');
   await page.getByRole('button', { name: 'Deal me in' }).click();
   await expect(page.getByRole('heading', { name: 'Warm-up 1 of 3' })).toBeVisible();
-  const act = (name: RegExp) => acts(page).filter({ hasText: name }).click();
+  const act = async (name: RegExp) => {
+    await page.waitForTimeout(350);
+    await acts(page).filter({ hasText: name }).click();
+  };
   const now = (text: RegExp) => expect(page.locator('.say-note').filter({ hasText: text })).toBeVisible({ timeout: 15_000 });
 
   // The first choice is never told off. With aces, checking is stopped and betting gets paid.
@@ -55,15 +69,16 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await act(/^Call/);
   await now(/a pair of aces/);
   await act(/^Bet/);
-  await page.locator('.sizer .act').click();
+  await bet(page);
   await now(/A fourth card/);
   await act(/^Check/);
-  await anyway(page).click();
+  await insist(page);
   await now(/That’s the last card/);
   await act(/^Check/);
   await anyway(page).or(page.getByRole('heading', { name: /^You win/ })).first().waitFor();
-  if (await anyway(page).count()) await anyway(page).click();
+  if (await anyway(page).count()) await insist(page);
   await expect(page.getByRole('heading', { name: /^You win \d+ with a pair of aces/ })).toBeVisible();
+  await page.waitForTimeout(350);
   await next(page).click();
 
   // Nothing: betting at Robin is stopped, before anything is lost.
@@ -71,9 +86,10 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await act(/^Check/);
   await now(/None of these match/);
   await act(/^Bet/);
-  await page.locator('.sizer .act').click();
+  await bet(page);
   await expect(page.getByRole('heading', { name: 'Wait. Checking is better' })).toBeVisible();
   await expect(page.getByText(/hardly ever folds/)).toBeVisible();
+  await page.waitForTimeout(350);
   await page.getByRole('button', { name: 'Choose again' }).click();
   await act(/^Check/);
   await expect(page.locator('.praise')).toContainText('Good check');
@@ -81,10 +97,11 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await act(/^Check/);
   await now(/Sometimes the best thing/);
   await act(/^Check/);
+  await page.waitForTimeout(350);
   await next(page).click();
 
   // Four hearts: a price, and then the flush.
-  await now(/^Two hearts/);
+  await now(/Both your cards are hearts/);
   await act(/^Call/);
   await now(/Robin wants 4 chips/);
   await expect(page.locator('.odds-bar b')).toBeVisible();
@@ -93,6 +110,7 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await playOut(page);
   await expect(page.getByRole('heading', { name: /with a flush/ })).toBeVisible();
   await expect(page.getByText(/That’s the warm-up/)).toBeVisible();
+  await page.waitForTimeout(350);
   await page.getByRole('button', { name: 'Start the match' }).click();
   await expect(page.getByRole('heading', { name: 'You and Robin' })).toBeVisible();
 });
@@ -186,12 +204,18 @@ test('raising: pick a size, change your mind, then bet it', async ({ page }) => 
   await myTurn(page, '#match-kit');
   while (!(await acts(page).filter({ hasText: /Raise|Bet/ }).count())) await playOut(page).then(() => next(page).click()).then(() => acts(page).first().waitFor());
   await acts(page).filter({ hasText: /Raise|Bet/ }).click();
-  await page.getByRole('button', { name: 'All in' }).click();
+  await page.locator('.sizer').getByRole('button', { name: /^All in/ }).first().click();
   await expect(acts(page)).toHaveText(/^All in/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sizer')).toHaveCount(0);
+  await page.waitForTimeout(350);
+  await acts(page).filter({ hasText: /Raise|Bet/ }).click();
+  await page.waitForTimeout(350);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.waitForTimeout(350);
   await acts(page).filter({ hasText: /Raise|Bet/ }).click();
   await page.locator('#size').fill('50');
-  await acts(page).click();
+  await bet(page);
   await expect(page.locator('.sizer')).toHaveCount(0);
 });
 
@@ -208,8 +232,8 @@ test('a match ends when someone has all the chips, and is counted once', async (
     const raise = acts(page).filter({ hasText: /Raise|Bet/ });
     if (await raise.count()) {
       await raise.click();
-      const all = page.getByRole('button', { name: 'All in', exact: true });
-      if (await all.count()) { await all.click(); await acts(page).click(); }
+      const all = page.locator('.sizer .choice').getByRole('button', { name: /^All in/ });
+      if (await all.count()) { await all.click(); await bet(page); }
     } else await acts(page).filter({ hasText: /Call|Check/ }).click();
     await page.waitForTimeout(100);
   }
@@ -222,10 +246,11 @@ test('a match ends when someone has all the chips, and is counted once', async (
   await page.goto('/#today');
   const robin = page.locator('.row').filter({ hasText: 'Robin' });
   await expect(robin).toContainText(won ? /Beaten$/ : 'Not beaten yet');
+  // Won or lost, there's another match to be had.
   await robin.click();
-  await next(page).click();
-  if (won) await expect(page.getByRole('heading', { name: 'You and Noor' })).toBeVisible();
-  else await expect(page.locator('.count')).toHaveText('Hand 1');
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await expect(page.locator('.count')).toHaveText('Hand 1');
+  await expect(page.locator('.tug')).toContainText('You 40');
 });
 
 test('the words fit above the buttons on a small phone', async ({ page }) => {
@@ -282,7 +307,7 @@ test('every seat in every lesson can be seen', async ({ page }) => {
 });
 
 test('every step has a picture you can see, with its words on the same screen', async ({ page }) => {
-  for (const id of ['cards', 'order', 'hand', 'seven', 'start', 'position', 'outs', 'price', 'reads', 'bet', 'size', 'luck', 'home']) {
+  for (const id of ['cards', 'order', 'hand', 'seven', 'start', 'position', 'outs', 'price', 'reads', 'bet', 'size', 'luck', 'home', 'story']) {
     await page.goto(`/#lesson-${id}`);
     for (let i = 1; i < 25; i++) {
       const show = page.getByRole('button', { name: 'Show me' });
@@ -313,4 +338,77 @@ test('cards that were never dealt stay hidden', async ({ page }) => {
   }
   await expect(page.getByRole('heading', { name: 'Or everyone folds' })).toBeVisible();
   await expect(page.locator('.middle .card.space')).toHaveCount(5);
+});
+
+test('a double tap never plays a choice you didn’t see', async ({ page }) => {
+  await known(page, { coach: 'off' });
+  await myTurn(page, '#match-kit');
+  while (!(await acts(page).filter({ hasText: /Raise|Bet/ }).count())) await playOut(page).then(() => next(page).click()).then(() => acts(page).first().waitFor());
+  const before = await page.locator('.seat.you .seat-chips').textContent();
+  const box = (await acts(page).filter({ hasText: /Raise|Bet/ }).boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.click(x, y);
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(500);
+  await expect(page.locator('.sizer')).toBeVisible();
+  await expect(page.locator('.seat.you .seat-chips')).toHaveText(before!);
+});
+
+test('all in: both hands are turned up and the cards come one at a time', async ({ page }) => {
+  test.setTimeout(90_000);
+  // Aces against kings, everyone's chips in before the flop.
+  const id = 'suspense';
+  const cards = [48, 49, 44, 45, 0, 5, 10, 15, 20];
+  const round = { id, players: ['robin'], start: { stacks: [40, 40], button: 1, cards }, actions: [40] };
+  await known(page, { coach: 'off', matches: { robin: { won: 0, lost: 1, session: { players: ['robin'], button: 1, count: 3, bought: 0, round } } } });
+  await page.goto('/#match-robin');
+  await acts(page).filter({ hasText: /^Call/ }).click();
+  await expect(page.getByRole('heading', { name: 'All in. Cards up!' })).toBeVisible();
+  await expect(page.locator('.middle .card:not(.space)')).toHaveCount(0);
+  await expect(page.locator('.seat .card.back')).toHaveCount(0);
+  await expect(page.getByText('Robin has a pair of kings.')).toBeVisible();
+  await expect(page.locator('.middle .card:not(.space)')).toHaveCount(3);
+  await expect(page.locator('.middle .card:not(.space)')).toHaveCount(4);
+  await expect(page.getByRole('heading', { name: 'You beat Robin!' })).toBeVisible();
+  await page.goto('/#today');
+  await expect(page.locator('.row').filter({ hasText: 'Robin' })).toContainText('Beaten');
+});
+
+test('two tabs don’t undo each other', async ({ page, context }) => {
+  await known(page);
+  const other = await context.newPage();
+  await other.goto('/#options');
+  await page.goto('/#options');
+  await other.getByRole('button', { name: 'Dark', exact: true }).click();
+  await page.waitForTimeout(200);
+  await page.getByRole('group', { name: 'Players at the big table' }).getByRole('button', { name: '4' }).click();
+  await page.waitForTimeout(200);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Dark', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Players at the big table' }).getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the table can be seen on a phone held sideways', async ({ page }) => {
+  await known(page);
+  for (const [width, height] of [[568, 320], [667, 375], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const where of ['#match-robin', '#table']) {
+      await myTurn(page, where);
+      const seen = await page.evaluate(() => ({ cards: [...document.querySelectorAll('.middle .card, .seat.you .card')].map((e) => e.getBoundingClientRect()).map((b) => [b.width, b.bottom] as const), bar: document.querySelector('.study-bar')!.getBoundingClientRect().bottom, wide: document.documentElement.scrollWidth > innerWidth }));
+      for (const [w, bottom] of seen.cards) {
+        expect(w, `${width} ${where}`).toBeGreaterThan(22);
+        expect(bottom, `${width} ${where}`).toBeLessThanOrEqual(height);
+      }
+      expect(seen.bar).toBeLessThanOrEqual(height + 1);
+      expect(seen.wide).toBe(false);
+    }
+  }
+});
+
+test('the words behind the game can be looked up', async ({ page }) => {
+  await page.goto('/#learn');
+  await page.getByRole('link', { name: /Poker words/ }).click();
+  await expect(page.getByText('Nobody knows who named it', { exact: false })).toBeVisible();
+  await page.goto('/#match-constructor');
+  await expect(page.getByRole('button', { name: 'Deal me in' })).toBeVisible();
 });

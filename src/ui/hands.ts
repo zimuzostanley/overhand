@@ -1,5 +1,5 @@
 // Hands you've played, and going back over one.
-import { actionDone, actionLabel, because, HABITS } from '../core/explain.ts';
+import { actionDone, actionLabel, because, doing, HABITS } from '../core/explain.ts';
 import type { Action } from '../core/hand.ts';
 import { verdict, type Judgement } from '../core/judge.ts';
 import { cardRow } from './cards.ts';
@@ -84,13 +84,15 @@ export function reviewScreen(id: string): Child {
     }
     const v = verdict(j, action);
     const m = mistakes[which()];
+    const other = !v.mistake && v.best.action !== action ? `${doing(hand, v.best.action)} was ${v.missed ? 'a bit better' : 'just as good'}. ` : '';
+    const why = `${other}${because(hand, j, p.players.length === 1 ? playerAt(p, 1).name : undefined, v.mistake ? action : undefined)}`;
     const lesson = m && LESSONS.find((l) => l.id === HABITS[m.habit]);
     return h(
       'div',
       { class: 'stack', 'aria-live': 'polite' },
-      h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : 'close to the best')),
+      h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : v.missed ? 'fine' : 'as good as any')),
       h('p', { class: 'muted' }, `You had ${holding(hand)}.`),
-      j.toCall && hand.board.length ? odds(j, because(hand, j)) : h('p', null, because(hand, j)),
+      j.toCall && hand.board.length ? odds(j, why) : h('p', null, why),
       likely(p, j),
       lesson ? h('p', { class: 'note' }, 'Lesson: ', h('a', { href: `#lesson-${lesson.id}` }, lesson.title)) : null,
     );

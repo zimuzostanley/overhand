@@ -9,6 +9,7 @@ import { PLAYERS } from '../core/players.ts';
 import { fair } from '../core/random.ts';
 import { groupsOf, readTable } from '../core/reads.ts';
 import { STARTING } from '../core/strength.ts';
+import { WORDS } from '../core/words.ts';
 import { cardRow, deckGrid } from './cards.ts';
 import { batch, computed, h, onCleanup, signal, untracked, type Child, type Signal } from './dom.ts';
 import { felt } from './felt.ts';
@@ -24,8 +25,17 @@ export const lessonNote = (l: Lesson): string => (finished(l) ? 'Done' : lessonS
 
 export function learnScreen(): Child {
   const parts = [...new Set(LESSONS.map((l) => l.part))];
-  return h('div', { class: 'page' }, h('div', { class: 'page-head' }, h('h1', null, 'Learn')), h('div', { class: 'columns' }, parts.map((part) => h('section', null, h('h2', { class: 'part' }, part), LESSONS.filter((l) => l.part === part).map((l) => row(`#lesson-${l.id}`, l.title, () => lessonNote(l)))))));
+  return h('div', { class: 'page' }, h('div', { class: 'page-head' }, h('h1', null, 'Learn')), h('div', { class: 'columns' }, parts.map((part) => h('section', null, h('h2', { class: 'part' }, part), LESSONS.filter((l) => l.part === part).map((l) => row(`#lesson-${l.id}`, l.title, () => lessonNote(l))), part === 'Where it comes from' ? row('#words', 'Poker words', 'What they mean, and why they’re called that') : null))));
 }
+
+/** Every word, what it means and its story. */
+export const wordsScreen = (): Child =>
+  h(
+    'div',
+    { class: 'page' },
+    h('div', { class: 'page-head settings-head words-head' }, iconLink('back', 'Learn', '#learn'), h('h1', null, 'Poker words')),
+    h('div', { class: 'columns' }, WORDS.map(({ part, words }) => h('section', null, h('h2', { class: 'part' }, part), h('dl', { class: 'words' }, words.map((w) => h('div', null, h('dt', null, w.word), h('dd', null, w.means), h('dd', { class: 'muted' }, w.story))))))),
+  );
 
 const roundOf = (s: Script, at: number): Round => ({ id: 'lesson', players: s.players, start: { stacks: s.stacks ?? [BUY_IN, ...s.players.map(() => BUY_IN)], button: s.button, cards: parse(s.cards) }, actions: s.actions.slice(0, at) });
 
@@ -62,7 +72,7 @@ function chart(): Child {
     const [r, c] = [12 - Math.floor(cell / 13), 12 - (cell % 13)];
     if (r === c) return `Pair of ${r === 4 ? 'sixes' : `${rankName(r)}s`}`;
     const two = `${rankName(Math.max(r, c))}-${rankName(Math.min(r, c))}`;
-    return `${two.charAt(0).toUpperCase()}${two.slice(1)}, ${r > c ? 'same suit' : 'two suits'}`;
+    return `${two.charAt(0).toUpperCase()}${two.slice(1)}, ${r > c ? 'same suit' : 'different suits'}`;
   };
   const cells = STARTING.map((_, cell) => {
     const [r, c] = [12 - Math.floor(cell / 13), 12 - (cell % 13)];
@@ -108,7 +118,10 @@ function look(show: Show): Child {
     const rows = show.rows.map((r) => h('div', null, label(r.label), cardRow(parse(r.cards), r.lit === undefined ? undefined : parse(r.lit))));
     return h('div', { class: 'felt rows' }, show.side ? h('div', { class: 'pair' }, rows) : rows);
   }
-  if ('whole' in show) return h('div', { class: 'felt rows' }, deckGrid([], () => undefined, 'All 52 cards'));
+  if ('whole' in show) {
+    const only = show.whole === true ? DECK : parse(show.whole);
+    return h('div', { class: 'felt rows' }, deckGrid(without(only), () => undefined, `${only.length} cards`));
+  }
   if ('split' in show) return h('div', { class: 'felt rows' }, h('div', { class: 'split' }, show.split.map(([text, chips], i) => h('div', { class: i === show.mark ? 'mark' : undefined, style: `flex-grow:${chips}` }, h('b', null, String(chips)), h('span', null, text)))));
   if ('dots' in show) {
     const { of, hit, label: text } = show.dots;

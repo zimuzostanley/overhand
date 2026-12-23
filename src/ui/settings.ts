@@ -1,6 +1,6 @@
 import type { PlayerId } from '../core/players.ts';
 import { signal } from './dom.ts';
-import { all, put } from './store.ts';
+import { all, hear, put, tell } from './store.ts';
 import type { Round } from './history.ts';
 
 export type Theme = 'light' | 'dark' | 'auto';
@@ -14,6 +14,8 @@ export interface Session {
   readonly bought: number;
   /** Set for the arranged hands before the first match: which one. */
   readonly warmup?: number;
+  /** Whether a finished match has been added to the score. */
+  readonly counted?: true;
   /** The hand being played, kept so closing the app doesn't fold it. */
   readonly round: Round;
 }
@@ -39,14 +41,14 @@ export interface Settings {
   readonly session: Session | undefined;
 }
 
-const DEFAULTS: Settings = { theme: 'auto', seats: '4', coach: 'on', lessons: {}, told: [], matches: {}, session: undefined };
+const DEFAULTS: Settings = { theme: 'auto', seats: '6', coach: 'on', lessons: {}, told: [], matches: {}, session: undefined };
 
 export const settings = signal<Settings>(DEFAULTS);
 
 export async function loadSettings(): Promise<void> {
   const saved = (await all('settings')).find((s) => s.id === 'settings')?.value as Partial<Settings> | undefined;
   if (!saved || typeof saved !== 'object') return;
-  const seats = saved.seats === '6' ? '6' : '4';
+  const seats = saved.seats === '4' ? '4' : '6';
   settings.set({ ...DEFAULTS, ...saved, seats });
 }
 
@@ -54,4 +56,6 @@ export function change(patch: Partial<Settings>): void {
   const next = { ...settings.peek(), ...patch };
   settings.set(next);
   void put('settings', [{ id: 'settings', value: next }]);
+  tell('settings', next);
 }
+hear('settings', (value) => settings.set(value as Settings));

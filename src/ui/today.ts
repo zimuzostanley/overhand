@@ -30,7 +30,7 @@ function rival(id: PlayerId): Child {
 }
 
 export function todayScreen(): Child {
-  const { matches, session, seats } = settings.peek();
+  const { matches, session, seats } = settings();
   const fresh = !Object.keys(matches).length && !session;
   const next = RIVALS.find((id) => !matches[id]?.won);
   const playing = next && under(matches[next]) !== undefined;
@@ -53,7 +53,7 @@ export function todayScreen(): Child {
     next
       ? h('div', { class: 'group' }, h('h1', null, playing ? `You and ${PLAYERS[next].name}` : `Next: ${PLAYERS[next].name}`), h('p', null, PLAYERS[next].about), h('div', null, primary(playing ? 'Carry on' : `Play ${PLAYERS[next].name}`, go(`#match-${next}`))))
       : h('div', { class: 'group' }, h('h1', null, 'You’ve beaten everyone'), h('p', null, 'One-on-one, at least. A home game has more people in it, and that changes which cards are worth playing.'), h('div', null, primary('Go to the big table', go('#table')))),
-    h('div', { class: 'today-rows' }, h('h2', { class: 'part' }, 'One-on-one'), RIVALS.map(rival), h('h2', { class: 'part' }, 'The big table'), row('#table', 'Everyone at once', session ? `Hand ${session.count}. You have ${session.round.start.stacks[YOU]} chips` : `${seats} players, like a home game`)),
+    h('div', { class: 'today-rows' }, h('h2', { class: 'part' }, 'One-on-one'), RIVALS.map(rival), h('h2', { class: 'part' }, 'The big table'), row('#table', 'Everyone at once', session && session.players.length + 1 === Number(seats) ? `Hand ${session.count}. You have ${session.round.start.stacks[YOU]} chips` : `${seats} players, like a home game`)),
   );
 }
 

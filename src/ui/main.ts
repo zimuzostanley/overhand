@@ -5,7 +5,7 @@ import { PLAYERS, type PlayerId } from '../core/players.ts';
 import { handsScreen, reviewScreen } from './hands.ts';
 import { loadHands } from './history.ts';
 import { icon, type IconName } from './icons.ts';
-import { learnScreen, lessonScreen } from './learn.ts';
+import { learnScreen, lessonScreen, wordsScreen } from './learn.ts';
 import { playScreen } from './play.ts';
 import { loadSettings, settings } from './settings.ts';
 import { unsaved } from './store.ts';
@@ -26,13 +26,15 @@ function route(hash: string): Route {
     case 'table':
       return { tab: 'today', focus: true, title: 'Table', screen: () => playScreen() };
     case 'match':
-      return id in PLAYERS ? { tab: 'today', focus: true, title: PLAYERS[id as PlayerId].name, screen: () => playScreen(id as PlayerId) } : route('#today');
+      return Object.hasOwn(PLAYERS, id) ? { tab: 'today', focus: true, title: PLAYERS[id as PlayerId].name, screen: () => playScreen(id as PlayerId) } : route('#today');
     case 'hands':
       return { tab: 'hands', title: 'Hands', screen: handsScreen };
     case 'hand':
       return { tab: 'hands', focus: true, title: 'Look back', screen: () => reviewScreen(id) };
     case 'learn':
       return { tab: 'learn', title: 'Learn', screen: learnScreen };
+    case 'words':
+      return { tab: 'learn', title: 'Poker words', screen: wordsScreen };
     case 'lesson':
       return { tab: 'learn', focus: true, title: 'Lesson', screen: () => lessonScreen(id) };
     case 'options':
