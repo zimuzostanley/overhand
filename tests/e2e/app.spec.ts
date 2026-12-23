@@ -7,10 +7,10 @@ test.beforeEach(({ page }) => {
 /** The choices, once they can be pressed. */
 const acts = (page: Page) => page.locator('.study-bar .act:enabled');
 const next = (page: Page) => page.locator('.study-bar').getByRole('button', { name: /^(Next hand|Start the match|Play again|Play \w+)$/ }).last();
-/** Presses the button with the size on it, not so fast that it counts as a double tap. */
+/** Bets the usual size, not so fast that it counts as a double tap. */
 const bet = async (page: Page) => {
   await page.waitForTimeout(350);
-  await page.locator('.sizer .act').click();
+  await page.locator('.sizer .act').filter({ hasText: /Usual|Half pot|All in|The most/ }).first().click();
 };
 /** Goes ahead, after long enough to have read why not. */
 const insist = async (page: Page) => {
@@ -221,8 +221,7 @@ test('raising: pick a size, change your mind, then bet it', async ({ page }) => 
   await myTurn(page, '#match-kit');
   while (!(await acts(page).filter({ hasText: /Raise|Bet/ }).count())) await playOut(page).then(() => next(page).click()).then(() => acts(page).first().waitFor());
   await acts(page).filter({ hasText: /Raise|Bet/ }).click();
-  await page.locator('.sizer').getByRole('button', { name: /^All in/ }).first().click();
-  await expect(acts(page)).toHaveText(/^All in/);
+  await expect(page.locator('.sizer .act')).not.toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('.sizer')).toHaveCount(0);
   await page.waitForTimeout(350);
@@ -231,7 +230,6 @@ test('raising: pick a size, change your mind, then bet it', async ({ page }) => 
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.waitForTimeout(350);
   await acts(page).filter({ hasText: /Raise|Bet/ }).click();
-  await page.locator('#size').fill('50');
   await bet(page);
   await expect(page.locator('.sizer')).toHaveCount(0);
 });
@@ -249,8 +247,9 @@ test('a match ends when someone has all the chips, and is counted once', async (
     const raise = acts(page).filter({ hasText: /Raise|Bet/ });
     if (await raise.count()) {
       await raise.click();
-      const all = page.locator('.sizer .choice').getByRole('button', { name: /^All in/ });
-      if (await all.count()) { await all.click(); await bet(page); }
+      const all = page.locator('.sizer .act').last();
+      await page.waitForTimeout(350);
+      if (await all.count()) await all.click();
     } else await acts(page).filter({ hasText: /Call|Check/ }).click();
     await page.waitForTimeout(100);
   }

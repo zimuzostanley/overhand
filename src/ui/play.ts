@@ -1,7 +1,7 @@
 // The table you play at.
 import { comboOf, DECK, rankName, rankOf, suitOf, type Card } from '../core/cards.ts';
 import { describe, describeTwo, everyones, kicker, kindOf, score } from '../core/evaluate.ts';
-import { actionDone, actionLabel, because, doing, missedBluff, praise as praiseFor, standing, times, wins } from '../core/explain.ts';
+import { actionDone, actionLabel, because, chips, doing, missedBluff, praise as praiseFor, standing, times, wins } from '../core/explain.ts';
 import { BUY_IN, CALL, FOLD, Hand, PREFLOP, type Action } from '../core/hand.ts';
 import { equity, foldsAtATable, sizes, verdict, type Judgement } from '../core/judge.ts';
 import { OPENING, openingCards, openingMove, type Beat } from '../core/opening.ts';
@@ -190,24 +190,15 @@ function caught(r: Round): string | undefined {
   return (r.actions[at] as number) > 0 && board.length ? `Your bluff got called. ${playerAt(r, 1).about}` : undefined;
 }
 
-/** Bet sizes and a slider, in place of the three buttons. */
-function sizer(hand: Hand, wanted: Action | undefined, done: (a: Action) => void, back: () => void): Child {
+/** How much to bet, in place of the three buttons. Tapping one bets it. */
+function sizer(hand: Hand, done: (a: Action) => void, back: () => void): Child {
   const { minRaise, maxRaise } = hand;
-  const fit = (n: number) => Math.max(minRaise, Math.min(maxRaise, Math.round(n)));
-  const most = maxRaise === hand.everything ? 'All in' : 'All of theirs';
+  const most = maxRaise === hand.everything ? 'All in' : 'The most';
   const [usual = minRaise, bigger = maxRaise] = sizes(hand);
-  const presets: [string, number][] = hand.high ? [['Smallest', minRaise], ['Usual', usual], [most, maxRaise]] : [['Half the pot', usual], ['The pot', bigger], [most, maxRaise]];
-  const to = signal(wanted ?? usual);
-  // Even steps on the slider multiply the bet, so the small sizes people use aren't squeezed into one corner.
-  const ratio = Math.log(maxRaise / minRaise);
-  const slider: HTMLInputElement = h('input', { type: 'range', id: 'size', min: 0, max: 100, step: 1, value: () => (ratio ? Math.round((Math.log(to() / minRaise) / ratio) * 100) : 100), 'aria-label': 'How much', 'aria-valuetext': () => String(to()), oninput: (): void => to.set(fit(minRaise * Math.exp((ratio * Number(slider.value)) / 100))) });
-  return h(
-    'div',
-    { class: 'sizer' },
-    h('div', { class: 'choice' }, presets.map(([name, n]) => h('button', { type: 'button', 'aria-pressed': () => String(to() === n), onclick: () => to.set(n) }, h('b', null, name), h('small', null, String(n))))),
-    slider,
-    h('div', { class: 'acts' }, iconButton('back', 'Back', back), h('button', { type: 'button', class: 'act', onclick: () => done(to.peek()) }, () => actionLabel(hand, to()))),
-  );
+  const all: readonly (readonly [string, number])[] = hand.high ? [['Smallest', minRaise], ['Usual', usual], [most, maxRaise]] : [['Half pot', usual], ['Full pot', bigger], [most, maxRaise]];
+  // With few chips left, two of them can come to the same.
+  const each = all.filter(([, n], at) => !all.slice(at + 1).some(([, m]) => m === n));
+  return h('div', { class: 'acts sizer' }, iconButton('back', 'Back', back), each.map(([name, n]) => h('button', { type: 'button', class: 'act', onclick: () => done(n) }, h('b', null, name), h('small', null, hand.high ? `to ${n}` : chips(n)))));
 }
 
 /** Whether how someone plays is a reason for the coach's choice, and not an argument against it. */
@@ -237,8 +228,6 @@ export function playScreen(who?: PlayerId): Child {
   const heard = new Set<string>();
   /** You've folded and would rather have the next hand. */
   let hurry = false;
-  /** The size the coach suggested when it stopped the last choice. */
-  const wanted = signal<Action | undefined>(undefined);
   /** All in and cards still to come: how many are out. */
   const dealt = signal<number | undefined>(undefined);
   const looking = signal(false);
@@ -275,7 +264,6 @@ export function playScreen(who?: PlayerId): Child {
       sizing.set(false);
       stopped.set(undefined);
       advice.set(undefined);
-      wanted.set(undefined);
       step.set(0);
       const seen = boardOf(s.round).length;
       const next = { ...s, round: { ...s.round, actions: [...s.round.actions, action] } };
@@ -334,7 +322,6 @@ export function playScreen(who?: PlayerId): Child {
           sizing.set(false);
           helping.set(false);
           looking.set(false);
-          wanted.set(v.best.action > 0 ? v.best.action : undefined);
           stopped.set({ action, j });
         });
         return;
@@ -565,7 +552,7 @@ export function playScreen(who?: PlayerId): Child {
     if (now.toAct !== YOU) return now.folded[YOU] && !who ? quiet('forward', 'Skip to the end', () => { hurry = true; clearTimeout(timer); carryOn(); }) : null;
     if (beat()?.more) return primary('Next', () => step.set(step.peek() + 1));
     if (stopped()) return [h('button', { type: 'button', class: 'quiet', onclick: insist }, `${actionLabel(now, stopped()?.action ?? CALL)} anyway`), primary('Choose again', () => stopped.set(undefined))];
-    if (sizing()) return sizer(now, wanted.peek(), (a) => void choose(a), () => sizing.set(false));
+    if (sizing()) return sizer(now, (a) => void choose(a), () => sizing.set(false));
     const button = (label: string, means: string, go: () => void) => h('button', { type: 'button', class: 'act', disabled: checking, onclick: go }, h('b', null, label), h('small', null, means));
     return h(
       'div',
@@ -629,7 +616,7 @@ export function playScreen(who?: PlayerId): Child {
   let keyed = false;
   bar.addEventListener('click', (e) => {
     keyed = e.detail === 0;
-    if (!keyed && e.timeStamp - tapped < DOUBLE_TAP && !(e.target as Element).closest('.choice, input')) e.stopPropagation();
+    if (!keyed && e.timeStamp - tapped < DOUBLE_TAP) e.stopPropagation();
     else tapped = e.timeStamp;
   }, true);
   // The buttons are new each time. Keep the keyboard beside them, not back at the top of the page.

@@ -62,7 +62,7 @@ for (const kind of ['phone', 'desktop'] as const) {
         else if (n % 5 === 4 && (await act.filter({ hasText: /Raise|Bet/ }).count())) {
           await act.filter({ hasText: /Raise|Bet/ }).click();
           await page.waitForTimeout(350);
-          if (await page.locator('.sizer').count()) { await shot(`${where}-size`); await page.locator('.sizer .act').click(); }
+          if (await page.locator('.sizer').count()) { await shot(`${where}-size`); await page.locator('.sizer .act').first().click(); }
         } else if (n % 7 === 3) { await page.getByRole('button', { name: 'What would you do?' }).click(); await page.locator('.caption.answer').waitFor(); await shot(`${where}-help`); await act.filter({ hasText: /Call|Check/ }).click(); }
         else await act.filter({ hasText: /Call|Check/ }).click();
         await page.waitForTimeout(150);
