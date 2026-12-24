@@ -3,6 +3,7 @@
 Poker's history is full of tales that get repeated because they're good. These are the sources for what `src/core/words.ts` and the lesson "How poker began" say. Where they disagree or don't know, the app says so.
 
 - The game's beginnings, 20 cards, four aces, straights, "a full": David Parlett, [Poker](https://www.parlettgames.uk/histocs/poker.html)
+- When each hand was let in, four aces that couldn't lose, and the 1864 rule book: Parlett again, and [PokerNews](https://www.pokernews.com/news/2016/06/poker-pop-culture-006-24966.htm). They disagree on whether that book put straights above or below three of a kind, so the app doesn't say.
 - Poque and pochen: [Barry Popik](https://barrypopik.com/blog/poker_card_game), quoting the OED's "probably"
 - Pot, blind, ante, call, bluff, all in: [Wordorigins, poker terms part 2](https://wordorigins.org/harmless-drudge/poker-terms-part-2)
 - Flush, full house, showdown, ace, spades, clubs: [Wordorigins, part 3](https://wordorigins.org/harmless-drudge/poker-terms-part-3)

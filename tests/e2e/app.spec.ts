@@ -570,3 +570,34 @@ test('the screen stays on at the table, in a lesson and looking back, and only t
   await on(1);
   expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
 });
+
+test('how rare a hand is, and where it’s from, is told a step at a time and leads back to the lesson', async ({ page }) => {
+  await page.goto('/#lesson-cards');
+  const go = page.locator('.study-bar').getByRole('button', { name: 'Next', exact: true });
+  const head = page.locator('.study-side h2');
+  while ((await head.textContent()) !== 'Five in a row') await go.click();
+  const [rare, past] = [page.getByRole('button', { name: 'Why is it rare?' }), page.getByRole('button', { name: 'Where it’s from' })];
+  await rare.click();
+  await expect(rare).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.ladder .on')).toHaveCount(50);
+  await go.click();
+  await expect(page.locator('.total b')).toHaveText('10,240');
+  await go.click();
+  await expect(page.locator('.total b')).toHaveText('10,200');
+  await go.click();
+  await expect(page.locator('.key')).toHaveText('Straight 39Three of a kind 211');
+  // The other one takes its place; tapping it again puts the lesson back.
+  await past.click();
+  await expect(rare).toHaveAttribute('aria-pressed', 'false');
+  await expect(head).toHaveText('It means a straight line');
+  await past.click();
+  await expect(head).toHaveText('Five in a row');
+  // Back from the first step closes it, and Next after the last goes on.
+  await rare.click();
+  await page.getByRole('button', { name: 'Previous step' }).click();
+  await expect(head).toHaveText('Five in a row');
+  await past.click();
+  await go.click();
+  await go.click();
+  await expect(head).toHaveText('The ace fits at both ends');
+});

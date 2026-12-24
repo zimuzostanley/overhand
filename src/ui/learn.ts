@@ -6,10 +6,11 @@ import { percent } from '../core/explain.ts';
 import { BUY_IN } from '../core/hand.ts';
 import { LESSONS, type Lesson, type Script, type Show, type Step } from '../core/lessons.ts';
 import { PLAYERS } from '../core/players.ts';
-import { fair } from '../core/random.ts';
+import { draw, fair, seeded } from '../core/random.ts';
 import { groupsOf, readTable } from '../core/reads.ts';
 import { STARTING } from '../core/strength.ts';
 import { WORDS } from '../core/words.ts';
+import { ASIDES, HANDS, inTenThousand, WAYS, worth, type Aside, type Frame } from '../core/why.ts';
 import { stayAwake } from './awake.ts';
 import { cardRow, deckGrid } from './cards.ts';
 import { batch, computed, h, onCleanup, signal, untracked, type Child, type Signal } from './dom.ts';
@@ -17,7 +18,7 @@ import { felt } from './felt.ts';
 import { handAt, type Round } from './history.ts';
 import { orderList } from './order.ts';
 import { change, settings } from './settings.ts';
-import { choice, iconButton, iconLink, primary, quiet, row, showAnswer } from './widgets.ts';
+import { choice, iconButton, iconLink, primary, quiet, row, showAnswer, toggle } from './widgets.ts';
 
 export const lessonStep = (id: string): number => settings().lessons[id] ?? 0;
 export const finished = (l: Lesson): boolean => lessonStep(l.id) >= l.steps.length - 1;
@@ -112,6 +113,47 @@ function run(): Child {
   }, h('div', { class: 'pad-foot' }, h('button', { type: 'button', class: 'act', onclick: () => line.set(walk()) }, 'Run it again')));
 }
 
+/** Each straight on its own line, so you can see there are ten and no more. */
+const ladder = (): Child => {
+  const ranks = [...RANKS].reverse().concat('A');
+  return h('div', { class: 'felt rows' }, h('div', { class: 'ladder', role: 'img', 'aria-label': 'Ten straights, from ace-high down to five-high' }, Array.from({ length: 10 }, (_, top) => ranks.map((r, i) => h('i', { class: i >= top && i < top + 5 ? 'on' : undefined }, i >= top && i < top + 5 ? (r === 'T' ? '10' : r) : null)))));
+};
+
+const [ACROSS, DOWN] = [125, 80];
+/** Which squares belong to whom. Shuffled once, since deals don't come in order. */
+let places: readonly number[] | undefined;
+/** 10,000 deals. A kind you'd expect fewer than ten of is ringed, or nobody would find it. */
+function square(kind: number): Child {
+  places ??= draw(Array.from({ length: ACROSS * DOWN }, (_, i) => i), ACROSS * DOWN, seeded(52));
+  const [count, weaker] = [inTenThousand(kind), kind ? inTenThousand(kind - 1) : 0];
+  // A handful among 10,000 have to be bigger to be seen at all.
+  const few = count + weaker < 1000;
+  const at = (from: number, n: number) => (places as readonly number[]).slice(from, from + n).map((p) => [p % ACROSS, Math.floor(p / ACROSS)] as const);
+  const cells = (from: number, n: number, size = few ? 1.7 : 0.8) => at(from, n).map(([x, y]) => `M${x} ${y}h${size}v${size}h-${size}z`).join('');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `0 0 ${ACROSS} ${DOWN}`);
+  svg.setAttribute('class', 'deals');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `Of 10,000 deals, ${count.toLocaleString()} make ${(KINDS[kind] as string).toLowerCase()}`);
+  svg.innerHTML = `<path class="rest" d="${cells(count + weaker, ACROSS * DOWN, 0.8)}"/><path class="weaker" d="${cells(count, weaker)}"/><path class="this" d="${cells(0, count)}"/>${count < 10 ? at(0, count).map(([x, y]) => `<circle cx="${x + 0.85}" cy="${y + 0.85}" r="3"/>`).join('') : ''}`;
+  const key = (cls: string, k: number) => h('span', { class: cls }, `${KINDS[k]} `, h('b', null, inTenThousand(k).toLocaleString()));
+  return h('div', { class: 'felt rows' }, h('div', { class: 'deals-of' }, h('p', { class: 'rows-label' }, 'Out of 10,000 deals'), svg, h('p', { class: 'key' }, key('this', kind), kind ? key('weaker', kind - 1) : null)));
+}
+
+const term = (sign: string, n: number, what: string, cls = ''): Child => h('div', { class: 'term' }, sign ? h('span', { class: 'sign' }, sign) : null, h('span', { class: `count ${cls}` }, h('b', null, n.toLocaleString()), h('small', null, what)));
+
+/** The sum so far: every number says what it counts. */
+function sumOf({ sum, show }: Frame): Child {
+  if ('square' in show) {
+    const ways = WAYS[show.square] as number;
+    return h('p', { class: 'sum-line' }, h('b', null, ways.toLocaleString()), ` ways, out of ${HANDS.toLocaleString()} hands`);
+  }
+  if (!sum) return null;
+  return h('div', { class: 'sum' }, sum.map(({ n, what, by }, i) => term(i ? (by ?? '×') : '', n, what)), sum.length > 1 ? term('=', worth(sum), 'ways', 'total') : null);
+}
+
+const rareLabel = (s: Step['more']): string => (s === 'deck' ? 'How many hands is that?' : s === 0 || s === 1 ? 'Why is it common?' : 'Why is it rare?');
+
 const label = (text: string | undefined): Child => (text ? h('span', { class: 'rows-label' }, text) : null);
 
 function look(show: Show): Child {
@@ -129,6 +171,12 @@ function look(show: Show): Child {
     return h('div', { class: 'felt rows' }, h('div', { class: 'dots', 'aria-hidden': 'true', style: `--across:${of > 10 ? 10 : of}` }, Array.from({ length: of }, (_, i) => h('i', { class: i < hit ? 'hit' : undefined }))), h('p', { class: 'rows-label' }, text));
   }
   if ('facts' in show) return h('div', { class: 'felt rows facts' }, show.facts.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, v))));
+  if ('pick' in show) {
+    const [from, taken] = [parse(show.pick.from), parse(show.pick.taken)];
+    return h('div', { class: 'felt rows' }, deckGrid(without([...from, ...taken]), (c) => (taken.includes(c) ? 'helps' : undefined), taken.length ? `${taken.length} cards marked` : `${from.length} cards to choose from`));
+  }
+  if ('ladder' in show) return ladder();
+  if ('square' in show) return square(show.square);
   if ('order' in show) return h('div', { class: 'pad' }, orderList());
   if ('dealing' in show) return dealing();
   if ('chart' in show) return chart();
@@ -184,10 +232,31 @@ export function lessonScreen(id: string): Child {
     return kind && { q: makeDrill(kind, fair), answer: signal<number | undefined>(undefined) };
   });
 
+  /** The aside that's open, and how far through it you are. */
+  const aside = signal<{ readonly what: Aside; readonly at: number } | undefined>(undefined);
+  const asideOf = (what: Aside): readonly Frame[] | undefined => {
+    const { more } = step();
+    return more === undefined || turn() ? undefined : ASIDES[what][more];
+  };
+  const frame = computed((): Frame | undefined => {
+    const a = aside();
+    return a && asideOf(a.what)?.[a.at];
+  });
+  /** Moves within the open aside. False when there's nowhere further to go in it. */
+  const within = (by: 1 | -1): boolean => {
+    const a = aside.peek();
+    if (!a) return false;
+    const next = a.at + by;
+    if (next >= 0 && !asideOf(a.what)?.[next]) return false;
+    aside.set(next < 0 ? undefined : { what: a.what, at: next });
+    return true;
+  };
+
   const to = (i: number) => {
     const next = Math.max(0, Math.min(steps.length - 1, i));
     batch(() => {
       at.set(next);
+      aside.set(undefined);
       solved.set(false);
       nudge.set(undefined);
     });
@@ -199,11 +268,17 @@ export function lessonScreen(id: string): Child {
     showAnswer();
   };
   const last = () => at() === steps.length - 1;
-  const forward = () => (turn() ? solved.set(true) : to(at() + 1));
+  /** Nothing more in the open aside, or none open. */
+  const ended = () => {
+    const a = aside();
+    return !a || !asideOf(a.what)?.[a.at + 1];
+  };
+  const back = () => within(-1) || to(at.peek() - 1);
+  const forward = () => within(1) || (turn() ? solved.set(true) : to(at() + 1));
   const onKey = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'ArrowLeft') to(at.peek() - 1);
-    else if (e.key === 'ArrowRight' && !turn() && !last()) forward();
+    if (e.key === 'ArrowLeft') back();
+    else if (e.key === 'ArrowRight' && !turn() && (!last() || !ended())) forward();
     else return;
     e.preventDefault();
   };
@@ -212,6 +287,8 @@ export function lessonScreen(id: string): Child {
   stayAwake();
 
   const picture = (): Child => {
+    const f = frame();
+    if (f) return look(f.show);
     const d = drill();
     if (!d) {
       const s = show();
@@ -236,7 +313,12 @@ export function lessonScreen(id: string): Child {
     }
     const t = turn();
     if (t) return h('div', { class: 'stack' }, h('h2', null, t.ask), options(t.options, (i) => (i === t.right ? solve() : nudge.set(`Not ${(t.options[i] as string).replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}. ${t.nudge}`))), h('p', { 'aria-live': 'polite' }, nudge), h('div', { class: 'actions' }, quiet('show', 'Show me', solve)));
-    return h('div', { class: 'stack', 'aria-live': 'polite' }, step().turn ? h('h2', { class: 'good answer' }, step().turn?.options[step().turn?.right ?? 0]) : h('h2', null, step().head ?? ''), h('p', { class: 'say' }, step().say), readSoFar(show()));
+    const f = frame();
+    const more = (['rare', 'past'] as const).filter(asideOf);
+    const open = (what: Aside) => () => aside.set(aside.peek()?.what === what ? undefined : { what, at: 0 });
+    const asides = more.length ? h('div', { class: 'actions' }, more.map((what) => toggle(what === 'rare' ? 'hint' : 'past', what === 'past' ? 'Where it’s from' : rareLabel(step().more), aside()?.what === what, open(what)))) : null;
+    if (f) return h('div', { class: 'stack', 'aria-live': 'polite' }, h('h2', null, f.head), h('p', { class: 'say' }, f.say), sumOf(f), asides);
+    return h('div', { class: 'stack', 'aria-live': 'polite' }, step().turn ? h('h2', { class: 'good answer' }, step().turn?.options[step().turn?.right ?? 0]) : h('h2', null, step().head ?? ''), h('p', { class: 'say' }, step().say), readSoFar(show()), asides);
   };
 
   const after = untracked(() => LESSONS[LESSONS.indexOf(lesson) + 1]);
@@ -246,8 +328,8 @@ export function lessonScreen(id: string): Child {
     'div',
     { class: 'study' },
     h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'All lessons', '#learn'), h('h1', null, lesson.title))),
-    h('div', { class: 'study-board' }, picture, h('div', { class: 'place' }, iconButton('back', 'Previous step', () => to(at.peek() - 1)), h('div', { class: 'place-mid progress' }, h('i', { style: () => `--done:${((at() + 1) / steps.length) * 100}%` }), () => `${at() + 1} of ${steps.length}`))),
+    h('div', { class: 'study-board' }, picture, h('div', { class: 'place' }, iconButton('back', 'Previous step', back), h('div', { class: 'place-mid progress' }, h('i', { style: () => `--done:${((at() + 1) / steps.length) * 100}%` }), () => `${at() + 1} of ${steps.length}`))),
     h('div', { class: 'study-side' }, words),
-    h('div', { class: 'study-bar' }, () => (turn() ? null : last() ? primary(ending.text, () => { location.hash = ending.href; }) : primary('Next', forward))),
+    h('div', { class: 'study-bar' }, () => (turn() ? null : last() && ended() ? primary(ending.text, () => { location.hash = ending.href; }) : primary('Next', forward))),
   );
 }

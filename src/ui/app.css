@@ -177,7 +177,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 
 /* Hands laid out in a lesson */
 .felt.rows { min-height: min(300px, 40dvh); align-content: center; justify-items: center; gap: var(--s4); padding: var(--s4) var(--s3); }
-.rows > div:not(.deck, .pair, .split, .dots), .pair > div { display: grid; justify-items: center; gap: 6px; }
+.rows > div:not(.deck, .pair, .split, .dots, .ladder), .pair > div { display: grid; justify-items: center; gap: 6px; }
 .rows > .pair { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: var(--s3) var(--s5); }
 .rows .card { --w: min(14cqw, 72px); }
 .rows .pair .card { --w: min(12cqw, 64px); }
@@ -207,6 +207,28 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .pip.seen { opacity: 0.25; }
 .pip.helps { background: var(--helps); }
 .pip.hurts { background: var(--hurts); }
+
+/* Counting hands */
+.ladder { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; width: min(100%, 520px); }
+.ladder i { display: grid; place-items: center; height: clamp(17px, 2.6dvh, 28px); border-radius: 3px; background: color-mix(in srgb, var(--felt-text) 12%, transparent); font: 700 13px/1 var(--font); font-style: normal; }
+.ladder .on { background: var(--card); color: var(--card-black); }
+.deals-of { width: min(100%, 520px, 50dvh); }
+.rows > .deals-of { gap: var(--s1); }
+.deals { display: block; width: 100%; overflow: visible; }
+.deals .rest { fill: color-mix(in srgb, var(--felt-text) 18%, transparent); }
+.deals .weaker { fill: var(--card-black); }
+.deals .this { fill: var(--acting); }
+.deals circle { fill: none; stroke: var(--acting); stroke-width: 0.7; }
+.key { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--s4); }
+.key span::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; background: var(--card-black); }
+.key .this::before { background: var(--acting); }
+.sum { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s1) 6px; font-variant-numeric: tabular-nums; }
+.sum .term { display: flex; gap: 6px; }
+.sum .count { display: grid; justify-items: center; }
+.sum b, .sum .sign { font: var(--title); }
+.sum .sign { color: var(--text-2); }
+.sum small { font: var(--small); color: var(--text-2); }
+.sum .total { padding: 0 var(--s2); border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 
 /* The coach's working */
 h3 { margin: 0; font: var(--strong); }
