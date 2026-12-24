@@ -133,23 +133,19 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 /* The table */
 .felt { width: 100%; padding: var(--s3); background: var(--felt); color: var(--felt-text); display: grid; gap: var(--s3); container-type: inline-size; }
 .felt-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); align-items: center; }
-.seats2 .felt-top { grid-template-areas: 'stack top1 .' 'pot pot pot'; grid-template-columns: 1fr minmax(156px, 1.6fr) 1fr; }
-.seats3 .felt-top { grid-template-areas: 'top1 top1 top2 top2' 'pot pot pot pot'; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seats2 { grid-template-columns: auto auto; justify-content: center; column-gap: var(--s2); }
+.seats2 > .pile, .seats2 > .pot { align-self: end; justify-self: center; }
+.seats2 > .pot { grid-area: auto; }
+.seats2 > .seat { justify-self: center; }
+.seats2 > .seat:not(.you) { width: 156px; }
+.seats3 .felt-top { grid-template-areas: 'top1 pot top2'; }
 .seats4 .felt-top { grid-template-areas: 'top1 top2 top3' 'pot pot pot'; }
 .seats6 .felt-top { grid-template-areas: 'top1 top2 top3' 'left pot right'; }
 .pot { grid-area: pot; display: grid; justify-items: center; font: var(--small); }
-/* The pot is nobody's yet, so it sits between the players, not beside one. */
-.seats2 .pot { display: flex; justify-content: center; align-items: end; gap: var(--s2); }
-.seats2 .pot .pile { width: auto; height: 29px; }
 .pot-text { line-height: 22px; white-space: nowrap; }
 .pot b { font: var(--title); line-height: 22px; font-variant-numeric: tabular-nums; }
+.seats2 .pile { width: 56px; }
 .pile { display: block; max-width: 100%; height: auto; overflow: visible; fill: var(--chip); stroke: var(--chip-edge); stroke-width: 0.7; }
-.stack-of { grid-area: stack; justify-self: end; align-self: end; }
-/* The same scale for both of you, or the piles couldn't be compared. */
-.stack-of .pile { width: min(56px, 30cqw - 54px); }
-.your-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--s2); }
-.your-row .seat { grid-column: 2; }
-.stack-of.mine { grid-area: 1 / 1; }
 .seat { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); min-width: 0; min-height: 66px; padding: 5px var(--s2); border: 0; border-radius: var(--radius); background: var(--seat); color: var(--text); text-align: left; }
 .seat-text { min-width: 0; display: grid; font: 400 14px/18px var(--font); white-space: nowrap; }
 .seat-name { display: flex; align-items: center; gap: var(--s1); font-weight: 700; }
@@ -165,12 +161,15 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .seat.out:not(.you) .cards { opacity: 0.55; }
 .seat.out .seat-say { color: inherit; }
 .seat.acting, .seat.won, .point { box-shadow: 0 0 0 3px var(--acting); }
-.middle-name { text-align: center; font: var(--small); line-height: 1.2; margin-bottom: -2px; }
+.shared { justify-self: center; display: grid; gap: 6px; }
+.middle-name { text-align: center; font: var(--small); line-height: 1.2; }
 .middle { display: flex; justify-content: center; gap: var(--s2); }
 .pot.point { justify-self: center; padding: var(--s1) var(--s3); border-radius: var(--radius); }
+.seats2 > .pot.point { padding: 0; border-radius: 4px; outline: 2px solid var(--felt); box-shadow: 0 0 0 5px var(--acting); }
 .dealer.point { transform: scale(1.35); margin: 0 var(--s1); }
 .middle.point { justify-self: center; border-radius: var(--radius); outline: 2px solid var(--felt); box-shadow: 0 0 0 5px var(--acting); }
 .middle .card { --w: min(14cqw, 84px); }
+.seats2 .middle .card { --w: min(13.2cqw, 84px); }
 .seat.you { justify-self: center; min-height: 0; gap: var(--s4); padding: var(--s2) var(--s3); }
 .seat.you .seat-text { min-width: 84px; }
 .seat.you .seat-say { font-size: 14px; }
@@ -363,10 +362,10 @@ h3 { margin: 0; font: var(--strong); }
   .seat .card { --w: 30px; }
   .seat .card.back { --w: 24px; }
   .seats2 .seat:not(.you) .card { --w: 40px; }
-  .stack-of .pile { width: 88px; }
   .pot .pile { width: 128px; }
-  .seats2 .pot .pile { height: 44px; }
-  .your-row, .felt-top { column-gap: var(--s3); }
+  .seats2 .pile { width: 88px; }
+  .seats2 > .seat:not(.you) { width: 240px; }
+  .seats2, .felt-top { column-gap: var(--s3); }
   .play { grid-template-rows: auto auto 1fr; }
   .play .study-side { min-height: 300px; }
   .play .study-bar { align-items: start; align-content: start; }
@@ -420,9 +419,9 @@ h3 { margin: 0; font: var(--strong); }
   .seat .card { --w: 20px; }
   .seat .card.back { --w: 13px; }
   .seats2 .seat:not(.you) .card { --w: 28px; }
-  .stack-of .pile { width: 46px; }
   .pot .pile { width: 84px; }
-  .seats2 .pot .pile { height: 24px; }
+  .seats2 .pile { width: 46px; }
+  .seats2 > .seat:not(.you) { width: 162px; }
   .middle .card, .seat.you .card { --w: min(12cqw, 13dvh); }
   .seat.you { padding: var(--s1) var(--s2); }
 }

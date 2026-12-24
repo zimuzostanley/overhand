@@ -71,7 +71,7 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, point 
     const status = winners.has(i) ? `Wins ${wonBy(hand, i)}` : say[i];
     const text = h('span', { class: 'seat-text' }, h('span', { class: 'seat-name' }, name, i === hand.button ? h('i', { class: pointed('dealer') ? 'dealer point' : 'dealer', title: 'Dealer', 'aria-label': 'Dealer' }, 'D') : null), h('span', { class: 'seat-chips' }, you || hand.size === 2 ? chips(final[i] as number) : String(final[i])), h('span', { class: 'seat-say' }, status || '\u00a0'));
     const cls = ['seat', you ? 'you' : '', out ? 'out' : '', !point && hand.toAct === i ? 'acting' : '', !point && winners.has(i) ? 'won' : '', pointed(i) ? 'point' : ''].filter(Boolean).join(' ');
-    const style = you ? undefined : `grid-area:${place(i, hand.size - 1)}`;
+    const style = you || hand.size === 2 ? undefined : `grid-area:${place(i, hand.size - 1)}`;
     return you || !tap ? h('div', { class: cls, style }, text, cards) : h('button', { type: 'button', class: cls, style, title: `How ${name} plays`, onclick: () => tap(i) }, text, cards);
   };
 
@@ -79,19 +79,21 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, point 
   const left = 5 - board.length;
   const middle = hand.over && !waiting ? 'Shared cards' : left === 5 ? 'Five shared cards will go here' : left ? `Shared cards, ${left} more to come` : 'Shared cards, all five';
 
-  // One-on-one there's room for everyone's chips. A bigger table shows the pot's. Once it's won, it's in the winner's pile.
-  const stack = (i: number): Child => (hand.size === 2 ? h('div', { class: `stack-of${i === YOU ? ' mine' : ''}` }, pile(final[i] as number, 4, 3)) : null);
   const pot = hand.pot - hand.unmatched;
+  // Once it's won, it's in the winner's pile.
   const inPot = hand.over && !waiting ? 0 : pot;
-  // One-on-one the pot is 120 at most, so one row of stacks holds it, only as wide as it needs to be.
-  const heap = hand.size === 2 ? pile(inPot, Math.max(1, Math.ceil(inPot / 10)), 1, paid) : pile(inPot, 6, 2, paid);
-
-  return h(
+  const duel = hand.size === 2;
+  // One-on-one there's room for everyone's chips, all to the same scale so the piles can be compared.
+  const heap = (chips: number, fresh = 0): SVGSVGElement => pile(chips, 4, 3, fresh);
+  const thePot = h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, duel ? heap(inPot, paid) : pile(inPot, 6, 2, paid), h('span', { class: 'pot-text' }, 'Pot ', h('b', null, String(pot))));
+  const shared = h(
     'div',
-    { class: `felt seats${hand.size}` },
-    h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : [stack(i), seat(i)])), h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, heap, h('span', { class: 'pot-text' }, 'Pot ', h('b', null, String(pot))))),
+    { class: 'shared' },
     h('div', { class: 'middle-name' }, middle),
     h('div', { class: pointed('middle') ? 'middle point' : 'middle', role: 'group', 'aria-label': hand.street === PREFLOP ? 'No cards in the middle yet' : 'In the middle' }, [...cardRow(board, hand.street === OVER && best ? best : undefined, fresh).childNodes], Array.from({ length: 5 - board.length }, cardSpace)),
-    h('div', { class: 'your-row' }, stack(YOU), seat(YOU)),
   );
+
+  // Chips down the left, each beside the cards they go with: theirs, the pot, yours.
+  if (duel) return h('div', { class: 'felt seats2' }, heap(final[1] as number), seat(1), thePot, shared, heap(final[YOU] as number), seat(YOU));
+  return h('div', { class: `felt seats${hand.size}` }, h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : seat(i))), thePot), shared, seat(YOU));
 }

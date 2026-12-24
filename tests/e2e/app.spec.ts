@@ -293,7 +293,7 @@ test('a match ends when someone has all the chips, and is counted once', async (
   await expect(page.locator('.seat.you .seat-chips')).toHaveText(/^3[89] chips$/);
   // Your chips are drawn too, one for one.
   const mine = Number.parseInt((await page.locator('.seat.you .seat-chips').textContent())!, 10);
-  await expect(page.locator('.stack-of.mine ellipse')).toHaveCount(mine);
+  await expect(page.locator('.felt > .pile').last().locator('ellipse')).toHaveCount(mine);
 });
 
 test('the words fit above the buttons on a small phone', async ({ page }) => {
@@ -472,14 +472,16 @@ test('anyone who knows the rules can skip the practice, before it or during it',
   await expect(page.getByRole('heading', { name: 'You and Robin' })).toBeVisible();
 });
 
-test('one-on-one, the pot sits between you, not beside the other player', async ({ page }) => {
+test('one-on-one, the chips line up down the left, each beside its own cards', async ({ page }) => {
   await known(page);
   await myTurn(page);
   const box = async (at: string) => (await page.locator(at).boundingBox()) as { x: number; y: number; width: number; height: number };
-  const [pot, them, middle] = [await box('.pot'), await box('.seat:not(.you)'), await box('.middle')];
-  expect(pot.y).toBeGreaterThanOrEqual(them.y + them.height);
-  expect(pot.y + pot.height).toBeLessThanOrEqual(middle.y);
-  expect(Math.abs(pot.x + pot.width / 2 - (middle.x + middle.width / 2))).toBeLessThan(2);
+  const piles = await page.locator('.felt .pile').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => r.x + r.width / 2));
+  expect(piles).toHaveLength(3);
+  for (const x of piles) expect(Math.abs(x - (piles[0] as number))).toBeLessThan(1);
+  const [pot, middle] = [await box('.pot'), await box('.middle')];
+  expect(pot.x + pot.width).toBeLessThanOrEqual(middle.x);
+  expect(Math.abs(pot.y + pot.height - (middle.y + middle.height))).toBeLessThan(2);
 });
 
 test('the words behind the game can be looked up', async ({ page }) => {
