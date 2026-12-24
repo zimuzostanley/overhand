@@ -133,11 +133,14 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 /* The table */
 .felt { width: 100%; padding: var(--s3); background: var(--felt); color: var(--felt-text); display: grid; gap: var(--s3); container-type: inline-size; }
 .felt-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); align-items: center; }
-.seats2 .felt-top { grid-template-areas: 'stack top1 pot'; grid-template-columns: 1fr minmax(156px, 1.6fr) 1fr; }
-.seats3 .felt-top { grid-template-areas: 'top1 pot top2'; }
+.seats2 .felt-top { grid-template-areas: 'stack top1 .' 'pot pot pot'; grid-template-columns: 1fr minmax(156px, 1.6fr) 1fr; }
+.seats3 .felt-top { grid-template-areas: 'top1 top1 top2 top2' 'pot pot pot pot'; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .seats4 .felt-top { grid-template-areas: 'top1 top2 top3' 'pot pot pot'; }
 .seats6 .felt-top { grid-template-areas: 'top1 top2 top3' 'left pot right'; }
 .pot { grid-area: pot; display: grid; justify-items: center; font: var(--small); }
+/* The pot is nobody's yet, so it sits between the players, not beside one. */
+.seats2 .pot { display: flex; justify-content: center; align-items: end; gap: var(--s2); }
+.seats2 .pot .pile { width: auto; height: 29px; }
 .pot-text { line-height: 22px; white-space: nowrap; }
 .pot b { font: var(--title); line-height: 22px; font-variant-numeric: tabular-nums; }
 .pile { display: block; max-width: 100%; height: auto; overflow: visible; fill: var(--chip); stroke: var(--chip-edge); stroke-width: 0.7; }
@@ -362,6 +365,7 @@ h3 { margin: 0; font: var(--strong); }
   .seats2 .seat:not(.you) .card { --w: 40px; }
   .stack-of .pile { width: 88px; }
   .pot .pile { width: 128px; }
+  .seats2 .pot .pile { height: 44px; }
   .your-row, .felt-top { column-gap: var(--s3); }
   .play { grid-template-rows: auto auto 1fr; }
   .play .study-side { min-height: 300px; }
@@ -418,6 +422,7 @@ h3 { margin: 0; font: var(--strong); }
   .seats2 .seat:not(.you) .card { --w: 28px; }
   .stack-of .pile { width: 46px; }
   .pot .pile { width: 84px; }
+  .seats2 .pot .pile { height: 24px; }
   .middle .card, .seat.you .card { --w: min(12cqw, 13dvh); }
   .seat.you { padding: var(--s1) var(--s2); }
 }

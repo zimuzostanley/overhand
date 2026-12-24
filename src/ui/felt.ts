@@ -82,11 +82,14 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, point 
   // One-on-one there's room for everyone's chips. A bigger table shows the pot's. Once it's won, it's in the winner's pile.
   const stack = (i: number): Child => (hand.size === 2 ? h('div', { class: `stack-of${i === YOU ? ' mine' : ''}` }, pile(final[i] as number, 4, 3)) : null);
   const pot = hand.pot - hand.unmatched;
+  const inPot = hand.over && !waiting ? 0 : pot;
+  // One-on-one the pot is 120 at most, so one row of stacks holds it, only as wide as it needs to be.
+  const heap = hand.size === 2 ? pile(inPot, Math.max(1, Math.ceil(inPot / 10)), 1, paid) : pile(inPot, 6, 2, paid);
 
   return h(
     'div',
     { class: `felt seats${hand.size}` },
-    h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : [stack(i), seat(i)])), h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, pile(hand.over && !waiting ? 0 : pot, 6, 2, paid), h('span', { class: 'pot-text' }, 'Pot ', h('b', null, String(pot))))),
+    h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : [stack(i), seat(i)])), h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, heap, h('span', { class: 'pot-text' }, 'Pot ', h('b', null, String(pot))))),
     h('div', { class: 'middle-name' }, middle),
     h('div', { class: pointed('middle') ? 'middle point' : 'middle', role: 'group', 'aria-label': hand.street === PREFLOP ? 'No cards in the middle yet' : 'In the middle' }, [...cardRow(board, hand.street === OVER && best ? best : undefined, fresh).childNodes], Array.from({ length: 5 - board.length }, cardSpace)),
     h('div', { class: 'your-row' }, stack(YOU), seat(YOU)),

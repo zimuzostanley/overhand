@@ -448,6 +448,40 @@ test('the table can be seen on a phone held sideways', async ({ page }) => {
   }
 });
 
+test('anyone who knows the rules can skip the practice, before it or during it', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Deal me in' }).click();
+  await expect(page.getByRole('heading', { name: 'Warm-up 1 of 3' })).toBeVisible();
+  await page.goto('/#today');
+  await expect(page.getByRole('button', { name: 'Carry on' })).toBeVisible();
+  const skip = page.getByRole('button', { name: 'Skip the practice' });
+  await skip.click();
+  await expect(page.getByRole('heading', { name: 'You and Robin' })).toBeVisible();
+  await acts(page).first().or(next(page)).first().waitFor({ timeout: 20_000 });
+  await page.goto('/#today');
+  await expect(skip).toHaveCount(0);
+
+  // The same from the very first screen, and it stays skipped.
+  await page.goto('/#options');
+  await page.getByRole('button', { name: 'Start over from the beginning' }).click();
+  await page.getByRole('button', { name: 'Start over', exact: true }).click();
+  await skip.click();
+  await expect(page.getByRole('heading', { name: 'You and Robin' })).toBeVisible();
+  await acts(page).first().or(next(page)).first().waitFor({ timeout: 20_000 });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'You and Robin' })).toBeVisible();
+});
+
+test('one-on-one, the pot sits between you, not beside the other player', async ({ page }) => {
+  await known(page);
+  await myTurn(page);
+  const box = async (at: string) => (await page.locator(at).boundingBox()) as { x: number; y: number; width: number; height: number };
+  const [pot, them, middle] = [await box('.pot'), await box('.seat:not(.you)'), await box('.middle')];
+  expect(pot.y).toBeGreaterThanOrEqual(them.y + them.height);
+  expect(pot.y + pot.height).toBeLessThanOrEqual(middle.y);
+  expect(Math.abs(pot.x + pot.width / 2 - (middle.x + middle.width / 2))).toBeLessThan(2);
+});
+
 test('the words behind the game can be looked up', async ({ page }) => {
   await page.goto('/#learn');
   await page.getByRole('link', { name: /Poker words/ }).click();
