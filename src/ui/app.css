@@ -68,7 +68,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .study-head { padding: 0 var(--s4) var(--s3); }
 .bar-top { display: flex; align-items: center; height: 52px; margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4) 0 var(--s1); }
 .bar-top h1 { flex: 1; min-width: 0; font: var(--strong); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bar-top .count { font: var(--small); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.bar-top .count { font: var(--small); color: var(--text-2); font-variant-numeric: tabular-nums; margin-right: var(--s3); }
 .bar-top:last-child { margin-bottom: calc(-1 * var(--s3)); }
 .named { display: flex; align-items: center; gap: var(--s2); }
 .brand { display: flex; align-items: center; justify-content: space-between; height: 52px; margin-right: calc(-1 * var(--s3)); font: var(--title); }
@@ -307,7 +307,6 @@ h3 { margin: 0; font: var(--strong); }
 .quiet[aria-pressed='true'] .mark { stroke: var(--on-lit); }
 .icon-button[aria-pressed='true'] { background: var(--fill); }
 .link { padding: var(--s2) 0; margin: calc(-1 * var(--s2)) 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-align: left; }
-.say-note p + p { margin-top: var(--s2); }
 .choices { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); }
 .choices > div { display: contents; }
 /* The shape of the button it's about, but not blue: this one isn't for tapping. */
@@ -324,7 +323,6 @@ h3 { margin: 0; font: var(--strong); }
 .odds-bar i { display: block; height: 100%; border-radius: var(--radius); background: var(--felt); }
 .odds-bar b { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
 .say-note { padding: 0 0 0 var(--s3); border-left: 3px solid var(--acting); }
-.say-note b { font-weight: 600; }
 .say-note span { display: block; color: var(--text-2); }
 .words { margin: 0; display: grid; }
 .words > div { padding: var(--s3) 0; border-top: 1px solid var(--line); }

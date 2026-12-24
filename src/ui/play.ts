@@ -216,7 +216,7 @@ export function playScreen(who?: PlayerId): Child {
   const current = () => handAt(session.peek().round);
   const coached = settings.peek().coach === 'on';
   /** What you've asked to see this turn. */
-  const asked = signal<'hint' | 'buttons' | undefined>(undefined);
+  const asked = signal<'hint' | 'info' | 'buttons' | undefined>(undefined);
   /** Whether you've asked where the chance comes from. */
   const working = signal(false);
   const sizing = signal(false);
@@ -341,7 +341,7 @@ export function playScreen(who?: PlayerId): Child {
     batch(() => {
       checking.set(false);
       praise.set(good);
-      if (told) change({ told: [...settings.peek().told, told.id] });
+      if (told) change({ told: [...settings.peek().told.filter((id) => id !== told.id), told.id] });
       act(action);
     });
   };
@@ -488,13 +488,15 @@ export function playScreen(who?: PlayerId): Child {
     !j ? h('p', { class: 'note', role: 'status' }, 'Working out your chances…') : [now.toCall ? odds(j, odd(j), how()) : h('p', null, standing(j), how()), howAnswer(now, r, j)];
   const help = (now: Hand, r: Round, j: Judgement | undefined): Child => {
     const open = asked();
-    const flip = (what: 'hint' | 'buttons') => () => {
+    const info = note();
+    const flip = (what: 'hint' | 'info' | 'buttons') => () => {
       asked.set(open === what ? undefined : what);
       if (open !== what) showAnswer();
     };
     return [
-      h('div', { class: 'actions' }, toggle('hint', 'Hint', open === 'hint', flip('hint')), toggle('ask', 'What do the buttons do?', open === 'buttons', flip('buttons'))),
+      h('div', { class: 'actions' }, toggle('hint', 'Hint', open === 'hint', flip('hint')), info ? toggle('info', info.name, open === 'info', flip('info')) : null, toggle('ask', 'What do the buttons do?', open === 'buttons', flip('buttons'))),
       open === 'hint' ? (j ? h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), h('p', null, because(now, j, rivalName)), likely(r, j), chanceShown(now) ? null : [h('p', null, how()), howAnswer(now, r, j)]) : h('p', { class: 'note answer', role: 'status' }, 'Thinking…')) : null,
+      open === 'info' && info ? h('p', { class: 'say-note answer' }, info.text, info.story ? h('span', null, info.story) : null) : null,
       open === 'buttons' ? explained(now, r) : null,
     ];
   };
@@ -552,7 +554,6 @@ export function playScreen(who?: PlayerId): Child {
     }
     // What costs something to know. Folds, checks and new cards are plain to see on the table.
     const since = lines.slice(lines.findLastIndex((l) => l.startsWith('You ')) + 1).filter((l) => !/ (folds|checks|dealt)$/.test(l));
-    const told = note();
     const draw = coming(now, YOU);
     return h(
       'div',
@@ -563,7 +564,6 @@ export function playScreen(who?: PlayerId): Child {
       now.board.length ? null : h('p', null, startLine(now, j)),
       draw ? h('p', null, draw.what === 'a flush' ? `One more ${suitName(now)} makes you a flush, and ${draw.count} are still out there.` : `${draw.count} cards would make you ${draw.what}.`) : null,
       chanceShown(now) ? chance(now, r, j) : null,
-      told ? h('p', { class: 'say-note' }, told.word ? h('b', null, `${told.word}. `) : null, told.text, told.story ? h('span', null, told.story) : null) : null,
       them,
       help(now, r, j),
     );

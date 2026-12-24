@@ -472,6 +472,25 @@ test('anyone who knows the rules can skip the practice, before it or during it',
   await expect(page.getByRole('heading', { name: 'You and Robin' })).toBeVisible();
 });
 
+test('words are explained only when asked, and the explanation can be put away', async ({ page }) => {
+  await known(page, { coach: 'off', told: ['blinds'] });
+  await myTurn(page);
+  const info = page.locator('.actions button').filter({ hasText: /^What’s (the D|a raise)\?$/ });
+  const text = page.locator('.say-note');
+  await expect(info).toHaveAttribute('aria-pressed', 'false');
+  await expect(text).toHaveCount(0);
+  await info.click();
+  await expect(info).toHaveAttribute('aria-pressed', 'true');
+  await expect(text).toBeInViewport({ ratio: 1 });
+  // One answer at a time.
+  await page.getByRole('button', { name: 'What do the buttons do?' }).click();
+  await expect(text).toHaveCount(0);
+  await info.click();
+  await expect(text).toHaveCount(1);
+  await info.click();
+  await expect(text).toHaveCount(0);
+});
+
 test('one-on-one, the chips line up down the left, each beside its own cards', async ({ page }) => {
   await known(page);
   await myTurn(page);
