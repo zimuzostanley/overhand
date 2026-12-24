@@ -1,7 +1,7 @@
 // The table you play at.
 import { comboOf, DECK, rankName, rankOf, suitOf, type Card } from '../core/cards.ts';
 import { describe, describeTwo, everyones, kicker, kindOf, score } from '../core/evaluate.ts';
-import { actionDone, actionLabel, because, chips, doing, missedBluff, praise as praiseFor, standing, times, wins } from '../core/explain.ts';
+import { actionDone, actionLabel, because, chips, choices, doing, missedBluff, praise as praiseFor, standing, times, wins } from '../core/explain.ts';
 import { BUY_IN, CALL, FOLD, Hand, PREFLOP, type Action } from '../core/hand.ts';
 import { equity, foldsAtATable, sizes, verdict, type Judgement } from '../core/judge.ts';
 import { OPENING, openingCards, openingMove, type Beat } from '../core/opening.ts';
@@ -17,7 +17,7 @@ import { likely, odds } from './insight.ts';
 import { noteFor, type Note } from './notes.ts';
 import { orderList } from './order.ts';
 import { change, settings, type Match, type Seats, type Session } from './settings.ts';
-import { iconButton, iconLink, primary, quiet, showAnswer } from './widgets.ts';
+import { iconButton, iconLink, primary, quiet, showAnswer, toggle } from './widgets.ts';
 
 const ORDER: Readonly<Record<Seats, readonly PlayerId[]>> = { 4: ['robin', 'noor', 'kit'], 6: ['robin', 'noor', 'kit', 'alex', 'sam'] };
 /** One-on-one, easiest to read first. */
@@ -220,7 +220,8 @@ export function playScreen(who?: PlayerId): Child {
   const hand = computed(() => handAt(round()));
   const current = () => handAt(session.peek().round);
   const coached = settings.peek().coach === 'on';
-  const helping = signal(false);
+  /** What you've asked to see this turn. */
+  const asked = signal<'hint' | 'buttons' | undefined>(undefined);
   const sizing = signal(false);
   /** Whether being shy with a good hand has been stopped in this match. After that it's only mentioned. */
   let reminded = false;
@@ -261,7 +262,7 @@ export function playScreen(who?: PlayerId): Child {
   const act = (action: Action) => {
     const s = session.peek();
     batch(() => {
-      helping.set(false);
+      asked.set(undefined);
       sizing.set(false);
       stopped.set(undefined);
       advice.set(undefined);
@@ -321,7 +322,7 @@ export function playScreen(who?: PlayerId): Child {
         batch(() => {
           checking.set(false);
           sizing.set(false);
-          helping.set(false);
+          asked.set(undefined);
           looking.set(false);
           stopped.set({ action, j });
         });
@@ -475,13 +476,38 @@ export function playScreen(who?: PlayerId): Child {
     return seat > 0 && !now.folded[seat] ? h('p', null, playerAt(r, seat).about) : null;
   };
 
-  const help = (now: Hand, r: Round, j: Judgement | undefined): Child =>
-    helping() ? (j ? h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), h('p', null, because(now, j, rivalName)), likely(r, j)) : h('p', { class: 'note', role: 'status' }, 'Thinking…')) : h('div', { class: 'actions' }, quiet('hint', 'What would you do?', () => { helping.set(true); showAnswer(); }));
+  const explained = (now: Hand, r: Round): Child =>
+    h('dl', { class: 'choices answer' }, choices(now, now.size === 2 ? playerAt(r, 1).name : undefined).map(([label, does]) => h('div', null, h('dt', null, label), h('dd', null, does))));
+  const help = (now: Hand, r: Round, j: Judgement | undefined): Child => {
+    const open = asked();
+    const flip = (what: 'hint' | 'buttons') => () => {
+      asked.set(open === what ? undefined : what);
+      if (open !== what) showAnswer();
+    };
+    return [
+      h('div', { class: 'actions' }, toggle('hint', 'Hint', open === 'hint', flip('hint')), toggle('ask', 'What do the buttons do?', open === 'buttons', flip('buttons'))),
+      open === 'hint' ? (j ? h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), h('p', null, because(now, j, rivalName)), likely(r, j)) : h('p', { class: 'note answer', role: 'status' }, 'Thinking…')) : null,
+      open === 'buttons' ? explained(now, r) : null,
+    ];
+  };
+
+  /** The list of hands, opened with your row in view. */
+  const look = () => {
+    looking.set(!looking.peek());
+    if (looking.peek()) requestAnimationFrame(() => document.querySelector('.order [aria-current]')?.scrollIntoView({ block: 'nearest' }));
+    else document.querySelector('main')?.scrollTo({ top: 0 });
+  };
 
   const panel = (): Child => {
     const now = hand();
     const r = round();
-    if (looking()) return h('div', { class: 'stack' }, h('div', { class: 'bar-line' }, h('h2', null, 'What beats what'), iconButton('close', 'Close', () => looking.set(false))), orderList(now.board.length && !now.folded[YOU] ? kindOf(score([...now.hole(YOU), ...now.board])) : undefined));
+    if (looking()) {
+      const board = boardOf(r).slice(0, dealt());
+      const yours = now.folded[YOU] ? undefined : [...now.hole(YOU), ...board];
+      const all = yours && score(yours);
+      const where = all === undefined ? null : kindOf(all) ? `You have ${describe(all)}.` : `You don’t have a pair${board.length < 5 ? ' yet' : ''}, so you’re on the bottom row.`;
+      return h('div', { class: 'stack' }, h('div', { class: 'bar-line' }, h('h2', null, 'What beats what'), iconButton('close', 'Close', look)), where && h('p', null, where), orderList(yours));
+    }
     const seat = about();
     const them = seat === undefined ? null : h('p', { class: 'note about' }, playerAt(r, seat).about);
     const n = dealt();
@@ -511,7 +537,7 @@ export function playScreen(who?: PlayerId): Child {
         { class: 'stack', 'aria-live': 'polite' },
         step() ? null : well(),
         h('h2', null, one.head),
-        h('p', null, one.say),
+        one.choices ? explained(now, r) : h('p', null, one.say),
         one.more ? null : [now.toCall && now.board.length ? (j ? odds(j) : h('p', { class: 'note', role: 'status' }, 'Working out your chances…')) : null, help(now, r, j)],
         them,
       );
@@ -632,7 +658,7 @@ export function playScreen(who?: PlayerId): Child {
   return h(
     'div',
     { class: 'study play' },
-    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'Leave the table', '#today'), h('h1', null, title), h('span', { class: 'count' }, () => (who && session().warmup === undefined ? `Hand ${session().count}` : '')), iconButton('order', 'What beats what', () => looking.set(!looking.peek())))),
+    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'Leave the table', '#today'), h('h1', null, title), h('span', { class: 'count' }, () => (who && session().warmup === undefined ? `Hand ${session().count}` : '')), iconButton('order', 'What beats what', look, looking))),
     h('div', { class: 'study-board' }, board),
     h('div', { class: 'study-side' }, panel),
     bar,

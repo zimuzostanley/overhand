@@ -71,19 +71,33 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
       if (i === heads.length - 1) await expect(more).toHaveCount(0);
       else {
         await expect(page.locator('.study-bar .act')).toHaveCount(0);
-        await expect(page.locator('.felt .point').first()).toBeVisible();
+        await expect(page.locator('.felt .point, .study-side .choices').first()).toBeVisible();
         await page.waitForTimeout(350);
         await more.click();
       }
     }
   };
 
+  /** The list of hands marks yours, and shows it with your own cards. */
+  const marked = async (row: string, cards: number, says: string | RegExp) => {
+    await page.getByRole('button', { name: 'What beats what' }).click();
+    const mine = page.locator('.order [aria-current]');
+    await expect(mine).toContainText(row);
+    await expect(mine).toContainText('You have this now');
+    await expect(mine.locator('.card')).toHaveCount(cards);
+    await expect(mine).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.study-side').getByText(says)).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+  };
+
   // The first choice is never told off. With aces, checking is stopped and betting gets paid.
-  await steps('The bottom row is yours', 'The top row is Robin’s', 'The middle row is for you both', 'They come a few at a time', 'You’re playing for the pot', 'You’ve each paid a little already', 'Now you choose');
+  await steps('The bottom row is yours', 'The top row is Robin’s', 'The middle row is for you both', 'They come a few at a time', 'You’re playing for the pot', 'You’ve each paid a little already', 'Three things you can do', 'Now you choose');
   await expect(page.getByText('Five shared cards will go here')).toBeVisible();
+  await marked('High card', 2, 'You don’t have a pair yet, so you’re on the bottom row.');
   await act(/^Call/);
   await expect(page.getByText('Shared cards, 2 more to come')).toBeVisible({ timeout: 15_000 });
   await steps('The first three shared cards', 'You have a pair of aces', 'Robin checked. What will you do?');
+  await marked('Pair', 5, 'You have a pair of aces.');
   await act(/^Bet/);
   await bet(page);
   await steps('A fourth card');
@@ -189,8 +203,18 @@ test('a hand plays to the end, is kept, and can be gone over', async ({ page }) 
 test('asking for help gives a choice and a reason', async ({ page }) => {
   await known(page);
   await myTurn(page);
-  await page.getByRole('button', { name: 'What would you do?' }).click();
+  const hint = page.getByRole('button', { name: 'Hint' });
+  await hint.click();
+  await expect(hint).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.caption .good')).toHaveText(/^(Fold|Check|Call|Bet|Raise|All in)/, { timeout: 15_000 });
+  // Every button there is gets explained, in place of the hint.
+  const buttons = page.getByRole('button', { name: 'What do the buttons do?' });
+  await buttons.click();
+  await expect(page.locator('.caption .good')).toHaveCount(0);
+  await expect(hint).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.locator('.choices dt').allTextContents()).toEqual(await page.locator('.study-bar .act b').allTextContents());
+  await buttons.click();
+  await expect(page.locator('.choices')).toHaveCount(0);
 });
 
 test('leaving mid-hand keeps your seat and your cards', async ({ page }) => {

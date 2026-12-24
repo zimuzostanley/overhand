@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, parse } from '../src/core/cards.ts';
+import { choices } from '../src/core/explain.ts';
 import { CALL, FOLD, Hand, RIVER, type Start } from '../src/core/hand.ts';
 import { draw, seeded } from '../src/core/random.ts';
 
@@ -96,5 +97,21 @@ describe('a hand', () => {
       expect(end.reduce((a, b) => a + b)).toBe(stacks.reduce((a, b) => a + b));
       expect(Math.min(...end)).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe('what the buttons do', () => {
+  const start = deal([40, 40], 'As Ad Ks Kd');
+  const at = (...actions: number[]) => choices(actions.reduce((h, a) => h.act(a), new Hand(start)), 'Robin').map((c) => c.join(': '));
+  it('says what comes next, for this very turn', () => {
+    expect(at()).toEqual([
+      'Fold: Give up this hand. You lose the 1 you’ve put in.',
+      'Call 1: Pay 1 and stay in. If Robin checks, three shared cards come. If Robin raises, you choose again.',
+      'Raise: Put in even more. Robin must pay the same or fold. If Robin folds, you win the pot.',
+    ]);
+    expect(at(CALL)[0]).toBe('Check: Pay nothing and stay in. Then three shared cards come.');
+    expect(at(CALL, CALL)[0]).toBe('Check: Pay nothing and stay in. If Robin checks too, the fourth shared card comes. If Robin bets, you choose again.');
+    expect(at(CALL, CALL, CALL, CALL, CALL, CALL, CALL)[0]).toBe('Check: Pay nothing and stay in. Then the cards are shown, and the best five win.');
+    expect(at(40)).toEqual(['Fold: Give up this hand. You lose the 2 you’ve put in.', 'Call 38: Put in your last 38 and stay in. Then the rest of the shared cards come, and the best five win.']);
   });
 });

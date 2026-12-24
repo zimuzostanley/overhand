@@ -9,8 +9,11 @@ export const primary = (label: string | (() => string), act: Act, disabled?: () 
 
 export const quiet = (name: IconName, label: string, act: Act): HTMLElement => h('button', { type: 'button', class: 'quiet', onclick: act }, icon(name), label);
 
-export const iconButton = (name: IconName, label: string, act: Act): HTMLElement =>
-  h('button', { type: 'button', class: 'icon-button', 'aria-label': label, title: label, onclick: act }, icon(name));
+/** Shows something, and hides it again. Its icon is lit while it's showing. */
+export const toggle = (name: IconName, label: string, on: boolean, act: Act): HTMLElement => h('button', { type: 'button', class: 'quiet', 'aria-pressed': String(on), onclick: act }, icon(name), label);
+
+export const iconButton = (name: IconName, label: string, act: Act, on?: () => boolean): HTMLElement =>
+  h('button', { type: 'button', class: 'icon-button', 'aria-label': label, title: label, onclick: act, ...(on ? { 'aria-pressed': () => String(on()) } : {}) }, icon(name));
 
 export const iconLink = (name: IconName, label: string, href: string): HTMLElement => h('a', { class: 'icon-button', 'aria-label': label, title: label, href }, icon(name));
 

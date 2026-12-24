@@ -228,7 +228,7 @@ h3 { margin: 0; font: var(--strong); }
 .order { margin: 0; padding: 0; list-style: none; display: grid; }
 .order li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: 5px 0; border-top: 1px solid var(--line); }
 .order li:first-child { border-top: 0; }
-.order li[aria-current] { background: var(--fill); box-shadow: 0 0 0 4px var(--fill); }
+.order li[aria-current] { scroll-margin: var(--s5) 0; background: var(--fill); box-shadow: 0 0 0 4px var(--fill); }
 .order li[aria-current] .note { color: var(--text); }
 .order-text { display: grid; }
 .order-text b { font: var(--strong); }
@@ -255,6 +255,13 @@ h3 { margin: 0; font: var(--strong); }
 .act b { font: var(--strong); }
 .act small { font: var(--small); line-height: 16px; }
 .act:has(small) { min-height: 56px; }
+.quiet[aria-pressed='true'] .icon { fill: var(--acting); }
+.quiet[aria-pressed='true'] .mark { stroke: var(--on-lit); }
+.icon-button[aria-pressed='true'] { background: var(--fill); }
+.choices { margin: 0; display: grid; gap: var(--s2); }
+.choices dt { display: inline; font: var(--strong); }
+.choices dt::after { content: '. '; white-space: pre; }
+.choices dd { display: inline; margin: 0; }
 .study-bar .quiet { margin-right: auto; }
 
 /* How often you win, with a mark at how often you need to */

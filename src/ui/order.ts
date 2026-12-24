@@ -1,6 +1,6 @@
 // What beats what, always one tap away.
-import { parse } from '../core/cards.ts';
-import { KINDS } from '../core/evaluate.ts';
+import { parse, rankOf, type Card } from '../core/cards.ts';
+import { bestFive, KINDS, kindOf, score } from '../core/evaluate.ts';
 import { cardRow } from './cards.ts';
 import { h } from './dom.ts';
 
@@ -16,6 +16,15 @@ const ROWS: readonly (readonly [cards: string, how: string])[] = [
   ['9c 8c 7c 6c 5c', '1 in 64,974'],
 ];
 
-/** Strongest first. `mine` is the kind you hold now. */
-export const orderList = (mine?: number): HTMLElement =>
-  h('ol', { class: 'order' }, ROWS.map(([cards, how], kind) => h('li', { 'aria-current': kind === mine ? 'true' : undefined }, h('span', { class: 'order-text' }, h('b', null, KINDS[kind]), h('span', { class: 'note' }, kind === mine ? 'You have this now' : how)), cardRow(parse(cards)))).reverse());
+/** The cards that count, matching ones together and first. */
+function tidy(cards: readonly Card[]): Card[] {
+  const five = bestFive(cards);
+  const alike = (c: Card): number => five.filter((d) => rankOf(d) === rankOf(c)).length;
+  return five.sort((a, b) => alike(b) - alike(a) || rankOf(b) - rankOf(a));
+}
+
+/** Strongest first. The row you're on, even with only your own two cards, shows them in place of the example. */
+export function orderList(yours?: readonly Card[]): HTMLElement {
+  const mine = yours && kindOf(score(yours));
+  return h('ol', { class: 'order' }, ROWS.map(([cards, how], kind) => h('li', { 'aria-current': kind === mine ? 'true' : undefined }, h('span', { class: 'order-text' }, h('b', null, KINDS[kind]), h('span', { class: 'note' }, kind === mine ? 'You have this now' : how)), cardRow(yours && kind === mine ? tidy(yours) : parse(cards)))).reverse());
+}

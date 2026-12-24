@@ -10,6 +10,8 @@ export interface Beat {
   readonly head: string;
   readonly say: string;
   readonly point?: Point;
+  /** What each button does is listed instead of anything said. */
+  readonly choices?: true;
 }
 
 interface Opening {
@@ -33,7 +35,8 @@ export const OPENING: readonly Opening[] = [
         { head: 'They come a few at a time', say: 'First three, then one, then one more. Each time, you both choose again: stay in, bet, or give up.', point: 'middle' },
         { head: 'You’re playing for the pot', say: 'That’s the chips you’ve both bet so far. The winner takes them all.', point: 'pot' },
         { head: 'You’ve each paid a little already', say: 'You put in 1 and Robin put in 2. Everyone takes turns at this, so there’s always something to win. These payments are called blinds.', point: [0, 1] },
-        { head: 'Now you choose', say: 'Robin has paid 1 more than you. Call to pay that 1 too, or raise to make it cost more. Aces and kings are the highest cards, so don’t fold.' },
+        { head: 'Three things you can do', say: '', choices: true },
+        { head: 'Now you choose', say: 'Aces and kings are the highest cards, so you want to stay in.' },
       ],
       [
         { head: 'The first three shared cards', say: 'You and Robin can both use them. Two more will come, one at a time.', point: 'middle' },

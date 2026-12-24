@@ -1,6 +1,6 @@
 // The coach's words. Every number in them comes from the judgement; nothing is
 // said that wasn't worked out for this exact hand.
-import { CALL, FOLD, PREFLOP, RIVER, type Action, type Hand } from './hand.ts';
+import { CALL, FLOP, FOLD, Hand, PREFLOP, RIVER, type Action } from './hand.ts';
 import { strong, verdict, type Judgement, type Option } from './judge.ts';
 
 export const percent = (x: number): string => {
@@ -30,6 +30,28 @@ export function actionDone(hand: Hand, action: Action, name?: string): string {
 /** The same as something to do: "raising to 40". */
 export const doing = (hand: Hand, action: Action): string =>
   actionLabel(hand, action).replace(/^\w+/, (v) => ({ Fold: 'Folding', Check: 'Checking', Call: 'Calling', Bet: 'Betting', Raise: 'Raising', All: 'Going all' })[v] ?? v).replace(/^(Going all in), .*/, '$1');
+
+/** What each button does right now, and what happens after it. */
+export function choices(hand: Hand, name?: string): readonly (readonly [label: string, does: string])[] {
+  const { toAct: me, toCall, street, high } = hand;
+  const paid = hand.paid[me] as number;
+  const next = street === PREFLOP ? 'three shared cards come' : street === FLOP ? 'the fourth shared card comes' : street === RIVER ? 'you both show your cards' : 'the last shared card comes';
+  const after = new Hand(hand).act(CALL);
+  const then = after.over
+    ? street === RIVER ? 'Then the cards are shown, and the best five win.' : 'Then the rest of the shared cards come, and the best five win.'
+    : after.street !== street
+      ? `Then ${next}.`
+      : name
+        ? `If ${name} ${toCall ? 'checks' : 'checks too'}, ${next}. If ${name} ${after.high ? 'raises' : 'bets'}, you choose again.`
+        : `If anyone after you ${after.high ? 'raises' : 'bets'}, you choose again.`;
+  const pay = !toCall ? 'Pay nothing and stay in.' : toCall === hand.stacks[me] ? `Put in your last ${toCall} and stay in.` : `Pay ${toCall} and stay in.`;
+  const them = name ? `${name} must pay the same or fold. If ${name} folds, you win the pot.` : 'Everyone else must pay the same or fold. If they all fold, you win the pot.';
+  const list: [string, string][] = [];
+  if (toCall) list.push(['Fold', `Give up this hand. ${paid ? `You lose the ${paid} you’ve put in.` : 'You’ve put nothing in, so it costs nothing.'}`]);
+  list.push([actionLabel(hand, CALL), `${pay} ${then}`]);
+  if (hand.canRaise) list.push([high ? 'Raise' : 'Bet', `${high ? 'Put in even more.' : 'Put chips in.'} ${them}`]);
+  return list;
+}
 
 /** What a bad choice has in common with others like it. */
 export type Habit = 'loose' | 'price' | 'folded' | 'passive' | 'pushy' | 'size';
