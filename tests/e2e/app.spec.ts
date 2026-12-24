@@ -301,9 +301,9 @@ test('the words fit above the buttons on a small phone', async ({ page }) => {
   await known(page, { seats: '6' });
   for (const where of ['#match-robin', '#table']) {
     await myTurn(page, where);
-    const boxes = async () => [await page.locator('.study-side h2').boundingBox(), await page.locator('.study-bar').boundingBox()] as const;
-    const [words, bar] = await boxes();
-    expect(words!.y + words!.height, where).toBeLessThan(bar!.y);
+    // Both at once: the coach's answer can arrive, and redraw them, between two looks.
+    const [words, bar] = await page.evaluate(() => [document.querySelector('.study-side h2')!.getBoundingClientRect().bottom, document.querySelector('.study-bar')!.getBoundingClientRect().top] as const);
+    expect(words, where).toBeLessThan(bar);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
