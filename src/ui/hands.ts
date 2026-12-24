@@ -2,6 +2,7 @@
 import { actionDone, actionLabel, because, doing, HABITS } from '../core/explain.ts';
 import type { Action } from '../core/hand.ts';
 import { verdict, type Judgement } from '../core/judge.ts';
+import { stayAwake } from './awake.ts';
 import { cardRow } from './cards.ts';
 import { computed, h, onCleanup, signal, untracked, type Child } from './dom.ts';
 import { felt } from './felt.ts';
@@ -65,6 +66,7 @@ export function reviewScreen(id: string): Child {
   };
   addEventListener('keydown', onKey);
   onCleanup(() => removeEventListener('keydown', onKey));
+  stayAwake();
 
   const panel = (): Child => {
     const i = at();

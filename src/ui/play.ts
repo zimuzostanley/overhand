@@ -9,6 +9,7 @@ import { coming } from '../core/outs.ts';
 import { decide, PLAYERS, type PlayerId } from '../core/players.ts';
 import { draw, fair } from '../core/random.ts';
 import { PREFLOP_RANK, strengths } from '../core/strength.ts';
+import { stayAwake } from './awake.ts';
 import { ask, yourTurns } from './coach.ts';
 import { batch, computed, effect, h, onCleanup, signal, untracked, type Child } from './dom.ts';
 import { felt, wonBy } from './felt.ts';
@@ -608,6 +609,7 @@ export function playScreen(who?: PlayerId): Child {
   };
   addEventListener('keydown', onKey);
   onCleanup(() => removeEventListener('keydown', onKey));
+  stayAwake();
 
   const board = () => {
     const r = round();

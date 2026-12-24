@@ -500,3 +500,73 @@ test('starting over asks first, then goes back to the first practice round', asy
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Warm-up 1 of 3' })).toBeVisible();
 });
+
+test('the screen stays on at the table, in a lesson and looking back, and only there', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const w = window as unknown as { held: number; most: number; refuse: boolean; hide: (on: boolean) => void };
+    const locks = new Set<{ released: boolean; release: () => Promise<void> }>();
+    const count = () => { w.held = locks.size; w.most = Math.max(w.most, locks.size); };
+    Object.assign(w, { held: 0, most: 0, refuse: false });
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => {
+      await Promise.resolve();
+      if (w.refuse || document.visibilityState !== 'visible') throw new DOMException('No', 'NotAllowedError');
+      const lock = { released: false, release: async () => { lock.released = true; locks.delete(lock); count(); } };
+      locks.add(lock);
+      count();
+      return lock;
+    } } });
+    let hidden = false;
+    Object.defineProperty(document, 'visibilityState', { get: () => (hidden ? 'hidden' : 'visible') });
+    w.hide = (on) => {
+      hidden = on;
+      if (on) for (const l of [...locks]) void l.release();
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  });
+  const on = (n: number) => expect.poll(() => page.evaluate(() => (window as unknown as { held: number }).held)).toBe(n);
+  const refuse = (no: boolean) => page.evaluate((x) => { (window as unknown as { refuse: boolean }).refuse = x; }, no);
+  const hide = (yes: boolean) => page.evaluate((x) => (window as unknown as { hide: (on: boolean) => void }).hide(x), yes);
+  const touch = () => page.locator('main').dispatchEvent('pointerdown');
+  await known(page);
+  await touch();
+  await on(0);
+  await myTurn(page);
+  await on(1);
+  await playOut(page);
+  await on(1);
+  // Thinking for a while is fine; being gone isn't. A touch brings it back.
+  await touch();
+  await page.clock.fastForward('04:00');
+  await on(1);
+  await page.clock.fastForward('01:30');
+  await on(0);
+  await touch();
+  await on(1);
+  // Another app, and back. A phone saving its battery says no, until it doesn't.
+  await hide(true);
+  await on(0);
+  await hide(false);
+  await on(1);
+  await hide(true);
+  await refuse(true);
+  await hide(false);
+  await touch();
+  await on(0);
+  await refuse(false);
+  await touch();
+  await on(1);
+  // Lists and settings let it sleep; a lesson and an old hand don't.
+  await page.goto('/#options');
+  await on(0);
+  await touch();
+  await on(0);
+  await page.goto('/#lesson-price');
+  await on(1);
+  await page.goto('/#hands');
+  await on(0);
+  await page.locator('a[href^="#hand-"]').first().click();
+  await on(1);
+  expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
+});

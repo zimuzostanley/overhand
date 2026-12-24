@@ -10,6 +10,7 @@ import { fair } from '../core/random.ts';
 import { groupsOf, readTable } from '../core/reads.ts';
 import { STARTING } from '../core/strength.ts';
 import { WORDS } from '../core/words.ts';
+import { stayAwake } from './awake.ts';
 import { cardRow, deckGrid } from './cards.ts';
 import { batch, computed, h, onCleanup, signal, untracked, type Child, type Signal } from './dom.ts';
 import { felt } from './felt.ts';
@@ -208,6 +209,7 @@ export function lessonScreen(id: string): Child {
   };
   addEventListener('keydown', onKey);
   onCleanup(() => removeEventListener('keydown', onKey));
+  stayAwake();
 
   const picture = (): Child => {
     const d = drill();
