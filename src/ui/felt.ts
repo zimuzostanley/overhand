@@ -84,8 +84,8 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, point 
   const inPot = hand.over && !waiting ? 0 : pot;
   const duel = hand.size === 2;
   // One-on-one there's room for everyone's chips, all to the same scale so the piles can be compared.
-  const heap = (chips: number, fresh = 0): SVGSVGElement => pile(chips, 4, 3, fresh);
-  const thePot = h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, duel ? heap(inPot, paid) : pile(inPot, 6, 2, paid), h('span', { class: 'pot-text' }, 'Pot ', h('b', null, String(pot))));
+  const heap = (chips: number, fresh = 0): SVGSVGElement => pile(chips, 4, 3, fresh, 'left');
+  const thePot = h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, duel ? heap(inPot, paid) : pile(inPot, 6, 2, paid), h('span', { class: 'pot-text' }, `Pot ${pot}`));
   const shared = h(
     'div',
     { class: 'shared' },

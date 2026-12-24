@@ -134,7 +134,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .felt { width: 100%; padding: var(--s3); background: var(--felt); color: var(--felt-text); display: grid; gap: var(--s3); container-type: inline-size; }
 .felt-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); align-items: center; }
 .seats2 { grid-template-columns: auto auto; justify-content: center; column-gap: var(--s2); }
-.seats2 > .pile, .seats2 > .pot { align-self: end; justify-self: center; }
+.seats2 > .pile, .seats2 > .pot { align-self: end; justify-self: start; justify-items: start; }
 .seats2 > .pot { grid-area: auto; }
 .seats2 > .seat { justify-self: center; }
 .seats2 > .seat:not(.you) { width: 156px; }
@@ -142,8 +142,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .seats4 .felt-top { grid-template-areas: 'top1 top2 top3' 'pot pot pot'; }
 .seats6 .felt-top { grid-template-areas: 'top1 top2 top3' 'left pot right'; }
 .pot { grid-area: pot; display: grid; justify-items: center; font: var(--small); }
-.pot-text { line-height: 22px; white-space: nowrap; }
-.pot b { font: var(--title); line-height: 22px; font-variant-numeric: tabular-nums; }
+.pot-text { line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .seats2 .pile { width: 56px; }
 .pile { display: block; max-width: 100%; height: auto; overflow: visible; fill: var(--chip); stroke: var(--chip-edge); stroke-width: 0.7; }
 .seat { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); min-width: 0; min-height: 66px; padding: 5px var(--s2); border: 0; border-radius: var(--radius); background: var(--seat); color: var(--text); text-align: left; }

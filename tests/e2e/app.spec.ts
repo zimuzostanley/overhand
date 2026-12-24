@@ -476,9 +476,12 @@ test('one-on-one, the chips line up down the left, each beside its own cards', a
   await known(page);
   await myTurn(page);
   const box = async (at: string) => (await page.locator(at).boundingBox()) as { x: number; y: number; width: number; height: number };
-  const piles = await page.locator('.felt .pile').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => r.x + r.width / 2));
-  expect(piles).toHaveLength(3);
-  for (const x of piles) expect(Math.abs(x - (piles[0] as number))).toBeLessThan(1);
+  // The first chip of each pile, and the words under the pot.
+  const starts = await page.locator('.felt .pile, .pot-text').evaluateAll((els) => els.map((e) => (e.querySelector('ellipse') ?? e).getBoundingClientRect().x));
+  expect(starts).toHaveLength(4);
+  for (const x of starts) expect(Math.abs(x - (starts[0] as number))).toBeLessThan(2);
+  const size = (at: string) => page.locator(at).evaluate((e) => getComputedStyle(e).fontSize);
+  expect(await size('.pot-text')).toBe(await size('.middle-name'));
   const [pot, middle] = [await box('.pot'), await box('.middle')];
   expect(pot.x + pot.width).toBeLessThanOrEqual(middle.x);
   expect(Math.abs(pot.y + pot.height - (middle.y + middle.height))).toBeLessThan(2);
