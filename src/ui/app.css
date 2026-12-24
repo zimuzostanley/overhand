@@ -272,10 +272,12 @@ h3 { margin: 0; font: var(--strong); }
 .icon-button[aria-pressed='true'] { background: var(--fill); }
 .link { padding: var(--s2) 0; margin: calc(-1 * var(--s2)) 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-align: left; }
 .say-note p + p { margin-top: var(--s2); }
-.choices { margin: 0; display: grid; gap: var(--s2); }
-.choices dt { display: inline; font: var(--strong); }
-.choices dt::after { content: '. '; white-space: pre; }
-.choices dd { display: inline; margin: 0; }
+.choices { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); }
+.choices > div { display: contents; }
+/* The shape of the button it's about, but not blue: this one isn't for tapping. */
+.choices dt { align-self: start; padding: var(--s1) var(--s2); border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font: var(--strong); text-align: center; white-space: nowrap; }
+.choices dd { margin: 0; padding-top: 3px; }
+.choices dd span { display: block; color: var(--text-2); }
 .against { height: var(--control); padding: 0 var(--s3); margin-right: auto; border: 0; border-radius: var(--radius); box-shadow: inset 0 0 0 2px var(--bad); background: none; color: var(--bad); font: var(--strong); line-height: 1.15; }
 .actions .against { margin-right: 0; }
 .study-bar .quiet { margin-right: auto; }

@@ -480,7 +480,7 @@ export function playScreen(who?: PlayerId): Child {
   const how = (): Child => [' ', h('button', { type: 'button', class: 'link', 'aria-expanded': String(working()), onclick: () => { working.set(!working.peek()); if (working.peek()) showAnswer(); } }, 'Show the odds')];
   const howAnswer = (now: Hand, r: Round, j: Judgement): Child => (working() ? chanceTable(r, now, j) : null);
   const explained = (now: Hand, r: Round): Child =>
-    h('dl', { class: 'choices answer' }, (sizing() ? amountsMean : choices)(now, opponent(now, r)).map(([label, does]) => h('div', null, h('dt', null, label), h('dd', null, does))));
+    h('dl', { class: 'choices answer' }, (sizing() ? amountsMean : choices)(now, opponent(now, r)).map(([label, does, then]) => h('div', null, h('dt', null, label), h('dd', null, does, then ? h('span', null, then) : null))));
   // Before the flop the price alone misleads, unless it's for everything.
   const priced = (now: Hand): boolean => now.toCall > 0 && (now.board.length > 0 || now.toCall === now.stacks[YOU]);
   const chanceShown = (now: Hand): boolean => priced(now) || (now.board.length > 0 && !beat());

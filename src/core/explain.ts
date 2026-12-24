@@ -32,8 +32,11 @@ export function actionDone(hand: Hand, action: Action, name?: string): string {
 export const doing = (hand: Hand, action: Action): string =>
   actionLabel(hand, action).replace(/^\w+/, (v) => ({ Fold: 'Folding', Check: 'Checking', Call: 'Calling', Bet: 'Betting', Raise: 'Raising', All: 'Going all' })[v] ?? v).replace(/^(Going all in), .*/, '$1');
 
-/** What each button does right now, and what happens after it. */
-export function choices(hand: Hand, name?: string): readonly (readonly [label: string, does: string])[] {
+/** A button by the name that's on it, what pressing it does, and what happens after that. */
+export type Meaning = readonly [label: string, does: string, then?: string];
+
+/** What each button means right now. */
+export function choices(hand: Hand, name?: string): readonly Meaning[] {
   const { toAct: me, toCall, street, high } = hand;
   const paid = hand.paid[me] as number;
   const next = street === PREFLOP ? 'three shared cards come' : street === FLOP ? 'the fourth shared card comes' : street === RIVER ? 'you both show your cards' : 'the last shared card comes';
@@ -47,10 +50,10 @@ export function choices(hand: Hand, name?: string): readonly (readonly [label: s
         : `If anyone after you ${after.high ? 'raises' : 'bets'}, you choose again.`;
   const pay = !toCall ? 'Pay nothing and stay in.' : toCall === hand.stacks[me] ? `Put in your last ${toCall} and stay in.` : `Pay ${toCall} and stay in.`;
   const them = name ? `${name} must pay the same or fold. If ${name} folds, you win the pot.` : 'Everyone else must pay the same or fold. If they all fold, you win the pot.';
-  const list: [string, string][] = [];
-  if (toCall) list.push(['Fold', `Give up this hand. ${paid ? `You lose the ${paid} you’ve put in.` : 'You’ve put nothing in, so it costs nothing.'}`]);
-  list.push([actionLabel(hand, CALL), `${pay} ${then}`]);
-  if (hand.canRaise) list.push([high ? 'Raise' : 'Bet', `${high ? `Go higher than ${name && high > hand.blind ? `${name}’s bet` : 'the bet so far'}.` : 'Be the first to put chips in.'} ${them}`]);
+  const list: Meaning[] = [];
+  if (toCall) list.push(['Fold', 'Give up this hand.', paid ? `You lose the ${paid} you’ve put in.` : 'You’ve put nothing in, so it costs nothing.']);
+  list.push([actionLabel(hand, CALL), pay, then]);
+  if (hand.canRaise) list.push([high ? 'Raise' : 'Bet', high ? `Go higher than ${name && high > hand.blind ? `${name}’s bet` : 'the bet so far'}.` : 'Be the first to put chips in.', them]);
   return list;
 }
 
@@ -64,21 +67,23 @@ export function amounts(hand: Hand): readonly (readonly [name: string, to: Actio
   return all.filter(([, n], at) => !all.slice(at + 1).some(([, m]) => m === n));
 }
 
-const SIZES: Readonly<Record<string, string>> = {
-  Smallest: 'The least you’re allowed to raise to.',
-  Usual: 'What most players would raise to.',
-  'Half pot': 'Half of what’s in the middle. A normal bet.',
-  'Full pot': 'As much as what’s in the middle. A big bet.',
+const SIZES: Readonly<Record<string, readonly [does: string, then?: string]>> = {
+  Smallest: ['The least you’re allowed to raise to.'],
+  Usual: ['What most players would raise to.'],
+  'Half pot': ['Half of what’s in the middle.', 'A normal bet.'],
+  'Full pot': ['As much as what’s in the middle.', 'A big bet.'],
 };
 
 /** What each size means. All in is the one with consequences, so it says what they are. */
-export function amountsMean(hand: Hand, name?: string): readonly (readonly [label: string, does: string])[] {
+export function amountsMean(hand: Hand, name?: string): readonly Meaning[] {
   const left = hand.everything - hand.maxRaise;
   const end = hand.street === RIVER ? 'the cards are shown and the best five win' : 'the rest of the shared cards come at once, and the best five win';
-  const all = name
-    ? `${left ? `As much as ${name} can match.` : 'Every chip you have.'} If ${name} folds, you win the pot. If ${name} calls, there’s no more betting: ${end}. ${left ? `Lose, and you still have ${chips(left)}.` : 'Lose, and you’re out of chips.'}`
-    : `${left ? 'As much as anyone can match.' : 'Every chip you have.'} You can’t be made to fold after that. ${left ? `Lose, and you still have ${chips(left)}.` : 'Lose, and you’re out of chips.'}`;
-  return amounts(hand).map(([label]) => [label, SIZES[label] ?? all]);
+  const lose = left ? `Lose, and you still have ${chips(left)}.` : 'Lose, and you’re out of chips.';
+  const all = [
+    left ? `As much as ${name ?? 'anyone'} can match.` : 'Every chip you have.',
+    `${name ? `If ${name} folds, you win the pot. If ${name} calls, there’s no more betting: ${end}.` : 'You can’t be made to fold after that.'} ${lose}`,
+  ] as const;
+  return amounts(hand).map(([label]) => [label, ...(SIZES[label] ?? all)]);
 }
 
 /** Waiting for a card: the sum anyone can do in their head. */

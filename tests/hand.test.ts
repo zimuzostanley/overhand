@@ -102,7 +102,7 @@ describe('a hand', () => {
 
 describe('what the buttons do', () => {
   const start = deal([40, 40], 'As Ad Ks Kd');
-  const at = (...actions: number[]) => choices(actions.reduce((h, a) => h.act(a), new Hand(start)), 'Robin').map((c) => c.join(': '));
+  const at = (...actions: number[]) => choices(actions.reduce((h, a) => h.act(a), new Hand(start)), 'Robin').map(([label, ...means]) => `${label}: ${means.join(' ')}`);
   it('says what comes next, for this very turn', () => {
     expect(at()).toEqual([
       'Fold: Give up this hand. You lose the 1 you’ve put in.',
@@ -115,8 +115,8 @@ describe('what the buttons do', () => {
     expect(at(CALL, CALL)[1]).toBe('Bet: Be the first to put chips in. Robin must pay the same or fold. If Robin folds, you win the pot.');
     const sizes = (stacks: number[], ...actions: number[]) => amountsMean(actions.reduce((h, a) => h.act(a), new Hand(deal(stacks, 'As Ad Ks Kd'))), 'Robin');
     expect(sizes([40, 40]).map(([label]) => label)).toEqual(['Smallest', 'Usual', 'All in']);
-    expect(sizes([40, 40]).at(-1)![1]).toBe('Every chip you have. If Robin folds, you win the pot. If Robin calls, there’s no more betting: the rest of the shared cards come at once, and the best five win. Lose, and you’re out of chips.');
-    expect(sizes([60, 20]).at(-1)).toEqual(['The most', 'As much as Robin can match. If Robin folds, you win the pot. If Robin calls, there’s no more betting: the rest of the shared cards come at once, and the best five win. Lose, and you still have 40 chips.']);
+    expect(sizes([40, 40]).at(-1)!.slice(1)).toEqual(['Every chip you have.', 'If Robin folds, you win the pot. If Robin calls, there’s no more betting: the rest of the shared cards come at once, and the best five win. Lose, and you’re out of chips.']);
+    expect(sizes([60, 20]).at(-1)).toEqual(['The most', 'As much as Robin can match.', 'If Robin folds, you win the pot. If Robin calls, there’s no more betting: the rest of the shared cards come at once, and the best five win. Lose, and you still have 40 chips.']);
     expect(at(40)).toEqual(['Fold: Give up this hand. You lose the 2 you’ve put in.', 'Call 38: Put in your last 38 and stay in. Then the rest of the shared cards come, and the best five win.']);
   });
   it('shows a way to work the chance out that agrees with the lesson', () => {
