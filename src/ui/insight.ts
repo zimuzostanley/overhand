@@ -6,12 +6,12 @@ import { h, type Child } from './dom.ts';
 import { playerAt, type Round } from './history.ts';
 
 /** Your chance as a bar, with a mark at the price. */
-export const odds = (j: Judgement, words = against(j)): HTMLElement =>
+export const odds = (j: Judgement, words = against(j), more?: Child): HTMLElement =>
   h(
     'div',
     { class: 'odds' },
     h('div', { class: 'odds-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${j.chance * 100}%` }), h('b', { style: `left:${j.price * 100}%` })),
-    h('p', null, words),
+    h('p', null, words, more),
   );
 
 const HAS: Readonly<Record<string, string>> = {

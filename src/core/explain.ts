@@ -1,7 +1,8 @@
 // The coach's words. Every number in them comes from the judgement; nothing is
 // said that wasn't worked out for this exact hand.
 import { CALL, FLOP, FOLD, Hand, PREFLOP, RIVER, type Action } from './hand.ts';
-import { strong, verdict, type Judgement, type Option } from './judge.ts';
+import { sizes, strong, verdict, type Judgement, type Option } from './judge.ts';
+import { coming } from './outs.ts';
 
 export const percent = (x: number): string => {
   const p = Math.round(x * 100);
@@ -49,8 +50,49 @@ export function choices(hand: Hand, name?: string): readonly (readonly [label: s
   const list: [string, string][] = [];
   if (toCall) list.push(['Fold', `Give up this hand. ${paid ? `You lose the ${paid} you’ve put in.` : 'You’ve put nothing in, so it costs nothing.'}`]);
   list.push([actionLabel(hand, CALL), `${pay} ${then}`]);
-  if (hand.canRaise) list.push([high ? 'Raise' : 'Bet', `${high ? 'Put in even more.' : 'Put chips in.'} ${them}`]);
+  if (hand.canRaise) list.push([high ? 'Raise' : 'Bet', `${high ? `Go higher than ${name && high > hand.blind ? `${name}’s bet` : 'the bet so far'}.` : 'Be the first to put chips in.'} ${them}`]);
   return list;
+}
+
+/** The sizes to bet or raise to, by name. */
+export function amounts(hand: Hand): readonly (readonly [name: string, to: Action])[] {
+  const { minRaise, maxRaise } = hand;
+  const most = maxRaise === hand.everything ? 'All in' : 'The most';
+  const [usual = minRaise, bigger = maxRaise] = sizes(hand);
+  const all: readonly (readonly [string, number])[] = hand.high ? [['Smallest', minRaise], ['Usual', usual], [most, maxRaise]] : [['Half pot', usual], ['Full pot', bigger], [most, maxRaise]];
+  // With few chips left, two of them can come to the same.
+  return all.filter(([, n], at) => !all.slice(at + 1).some(([, m]) => m === n));
+}
+
+const SIZES: Readonly<Record<string, string>> = {
+  Smallest: 'The least you’re allowed to raise to.',
+  Usual: 'What most players would raise to.',
+  'Half pot': 'Half of what’s in the middle. A normal bet.',
+  'Full pot': 'As much as what’s in the middle. A big bet.',
+};
+
+/** What each size means. All in is the one with consequences, so it says what they are. */
+export function amountsMean(hand: Hand, name?: string): readonly (readonly [label: string, does: string])[] {
+  const left = hand.everything - hand.maxRaise;
+  const end = hand.street === RIVER ? 'the cards are shown and the best five win' : 'the rest of the shared cards come at once, and the best five win';
+  const all = name
+    ? `${left ? `As much as ${name} can match.` : 'Every chip you have.'} If ${name} folds, you win the pot. If ${name} calls, there’s no more betting: ${end}. ${left ? `Lose, and you still have ${chips(left)}.` : 'Lose, and you’re out of chips.'}`
+    : `${left ? 'As much as anyone can match.' : 'Every chip you have.'} You can’t be made to fold after that. ${left ? `Lose, and you still have ${chips(left)}.` : 'Lose, and you’re out of chips.'}`;
+  return amounts(hand).map(([label]) => [label, SIZES[label] ?? all]);
+}
+
+/** Where a chance comes from, and how to get near it without a computer. */
+export function worked(hand: Hand, chance: number, name?: string): readonly string[] {
+  const who = name ? `${name}’s cards` : 'the other players’ cards';
+  const draw = coming(hand, hand.toAct);
+  const tries = hand.street === FLOP ? 4 : 2;
+  const rough = draw ? draw.count * tries : 0;
+  return [
+    `The coach can’t see ${who} either. It tries thousands of cards they could be, finishes the hand each time, and counts how often you win.`,
+    draw
+      ? `You can get close yourself. ${draw.count} cards would make you ${draw.what}. ${tries === 4 ? 'Two cards are still to come, so count each of them four times' : 'One card is still to come, so count each of them twice'}: you’d get there about ${rough} times in 100.${chance * 100 > rough + 5 ? ' You can win without it too, so your real chance is higher.' : ''}`
+      : 'Nobody can do that in their head. At a real table, think of which cards would beat you, and whether they’d bet like this with them.',
+  ];
 }
 
 /** What a bad choice has in common with others like it. */

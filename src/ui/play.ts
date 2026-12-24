@@ -1,9 +1,9 @@
 // The table you play at.
 import { comboOf, DECK, rankName, rankOf, suitOf, type Card } from '../core/cards.ts';
 import { describe, describeTwo, everyones, kicker, kindOf, score } from '../core/evaluate.ts';
-import { actionDone, actionLabel, because, chips, choices, doing, missedBluff, praise as praiseFor, standing, times, wins } from '../core/explain.ts';
+import { actionDone, actionLabel, against as odd, amounts, amountsMean, because, chips, choices, doing, missedBluff, praise as praiseFor, standing, times, wins, worked } from '../core/explain.ts';
 import { BUY_IN, CALL, FOLD, Hand, PREFLOP, type Action } from '../core/hand.ts';
-import { equity, foldsAtATable, sizes, verdict, type Judgement } from '../core/judge.ts';
+import { equity, foldsAtATable, verdict, type Judgement } from '../core/judge.ts';
 import { OPENING, openingCards, openingMove, type Beat } from '../core/opening.ts';
 import { coming } from '../core/outs.ts';
 import { decide, PLAYERS, type PlayerId } from '../core/players.ts';
@@ -17,7 +17,7 @@ import { likely, odds } from './insight.ts';
 import { noteFor, type Note } from './notes.ts';
 import { orderList } from './order.ts';
 import { change, settings, type Match, type Seats, type Session } from './settings.ts';
-import { iconButton, iconLink, primary, quiet, showAnswer, toggle } from './widgets.ts';
+import { against, iconButton, iconLink, primary, quiet, showAnswer, toggle } from './widgets.ts';
 
 const ORDER: Readonly<Record<Seats, readonly PlayerId[]>> = { 4: ['robin', 'noor', 'kit'], 6: ['robin', 'noor', 'kit', 'alex', 'sam'] };
 /** One-on-one, easiest to read first. */
@@ -192,13 +192,7 @@ function caught(r: Round): string | undefined {
 
 /** How much to bet, in place of the three buttons. Tapping one bets it. */
 function sizer(hand: Hand, done: (a: Action) => void, back: () => void): Child {
-  const { minRaise, maxRaise } = hand;
-  const most = maxRaise === hand.everything ? 'All in' : 'The most';
-  const [usual = minRaise, bigger = maxRaise] = sizes(hand);
-  const all: readonly (readonly [string, number])[] = hand.high ? [['Smallest', minRaise], ['Usual', usual], [most, maxRaise]] : [['Half pot', usual], ['Full pot', bigger], [most, maxRaise]];
-  // With few chips left, two of them can come to the same.
-  const each = all.filter(([, n], at) => !all.slice(at + 1).some(([, m]) => m === n));
-  return h('div', { class: 'acts sizer' }, iconButton('back', 'Back', back), each.map(([name, n]) => h('button', { type: 'button', class: 'act', onclick: () => done(n) }, h('b', null, name), h('small', null, hand.high ? `to ${n}` : chips(n)))));
+  return h('div', { class: 'acts sizer' }, iconButton('back', 'Back', back), amounts(hand).map(([name, n]) => h('button', { type: 'button', class: 'act', onclick: () => done(n) }, h('b', null, name), h('small', null, hand.high ? `to ${n}` : chips(n)))));
 }
 
 /** Whether how someone plays is a reason for the coach's choice, and not an argument against it. */
@@ -222,6 +216,8 @@ export function playScreen(who?: PlayerId): Child {
   const coached = settings.peek().coach === 'on';
   /** What you've asked to see this turn. */
   const asked = signal<'hint' | 'buttons' | undefined>(undefined);
+  /** Whether you've asked where the chance comes from. */
+  const working = signal(false);
   const sizing = signal(false);
   /** Whether being shy with a good hand has been stopped in this match. After that it's only mentioned. */
   let reminded = false;
@@ -263,6 +259,7 @@ export function playScreen(who?: PlayerId): Child {
     const s = session.peek();
     batch(() => {
       asked.set(undefined);
+      working.set(false);
       sizing.set(false);
       stopped.set(undefined);
       advice.set(undefined);
@@ -476,8 +473,19 @@ export function playScreen(who?: PlayerId): Child {
     return seat > 0 && !now.folded[seat] ? h('p', null, playerAt(r, seat).about) : null;
   };
 
+  /** Who the other player is, when there's only one. */
+  const opponent = (now: Hand, r: Round): string | undefined => (now.size === 2 ? playerAt(r, 1).name : undefined);
+  /** Beside a chance: how it was worked out, for this hand. */
+  const how = (): Child => [' ', h('button', { type: 'button', class: 'link', 'aria-expanded': String(working()), onclick: () => working.set(!working.peek()) }, 'How is that worked out?')];
+  const howAnswer = (now: Hand, r: Round, j: Judgement): Child =>
+    working() ? h('div', { class: 'say-note' }, worked(now, j.chance, opponent(now, r)).map((text) => h('p', null, text)), coming(now, YOU) ? h('p', null, h('a', { href: '#lesson-outs' }, 'Practise counting'), '. Your seat is kept.') : null) : null;
   const explained = (now: Hand, r: Round): Child =>
-    h('dl', { class: 'choices answer' }, choices(now, now.size === 2 ? playerAt(r, 1).name : undefined).map(([label, does]) => h('div', null, h('dt', null, label), h('dd', null, does))));
+    h('dl', { class: 'choices answer' }, (sizing() ? amountsMean : choices)(now, opponent(now, r)).map(([label, does]) => h('div', null, h('dt', null, label), h('dd', null, does))));
+  // Before the flop the price alone misleads, unless it's for everything.
+  const priced = (now: Hand): boolean => now.toCall > 0 && (now.board.length > 0 || now.toCall === now.stacks[YOU]);
+  const chanceShown = (now: Hand): boolean => priced(now) || (now.board.length > 0 && !beat());
+  const chance = (now: Hand, r: Round, j: Judgement | undefined): Child =>
+    !j ? h('p', { class: 'note', role: 'status' }, 'Working out your chances…') : [now.toCall ? odds(j, odd(j), how()) : h('p', null, standing(j), how()), howAnswer(now, r, j)];
   const help = (now: Hand, r: Round, j: Judgement | undefined): Child => {
     const open = asked();
     const flip = (what: 'hint' | 'buttons') => () => {
@@ -486,7 +494,7 @@ export function playScreen(who?: PlayerId): Child {
     };
     return [
       h('div', { class: 'actions' }, toggle('hint', 'Hint', open === 'hint', flip('hint')), toggle('ask', 'What do the buttons do?', open === 'buttons', flip('buttons'))),
-      open === 'hint' ? (j ? h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), h('p', null, because(now, j, rivalName)), likely(r, j)) : h('p', { class: 'note answer', role: 'status' }, 'Thinking…')) : null,
+      open === 'hint' ? (j ? h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), h('p', null, because(now, j, rivalName), chanceShown(now) ? null : how()), chanceShown(now) ? null : howAnswer(now, r, j), likely(r, j)) : h('p', { class: 'note answer', role: 'status' }, 'Thinking…')) : null,
       open === 'buttons' ? explained(now, r) : null,
     ];
   };
@@ -530,15 +538,15 @@ export function playScreen(who?: PlayerId): Child {
       );
     }
     const j = advice();
-    const one = beat();
-    if (one) {
+    const said = beat();
+    if (said) {
       return h(
         'div',
         { class: 'stack', 'aria-live': 'polite' },
         step() ? null : well(),
-        h('h2', null, one.head),
-        one.choices ? explained(now, r) : h('p', null, one.say),
-        one.more ? null : [now.toCall && now.board.length ? (j ? odds(j) : h('p', { class: 'note', role: 'status' }, 'Working out your chances…')) : null, help(now, r, j)],
+        h('h2', null, said.head),
+        said.choices ? explained(now, r) : h('p', null, said.say),
+        said.more ? null : [priced(now) ? chance(now, r, j) : null, help(now, r, j)],
         them,
       );
     }
@@ -546,8 +554,6 @@ export function playScreen(who?: PlayerId): Child {
     const since = lines.slice(lines.findLastIndex((l) => l.startsWith('You ')) + 1).filter((l) => !/ (folds|checks|dealt)$/.test(l));
     const told = note();
     const draw = coming(now, YOU);
-    // Before the flop the price alone misleads, unless it's for everything.
-    const priced = now.toCall > 0 && (now.board.length > 0 || now.toCall === now.stacks[YOU]);
     return h(
       'div',
       { class: 'stack' },
@@ -556,7 +562,7 @@ export function playScreen(who?: PlayerId): Child {
       h('h2', null, `You have ${holding(now)}`),
       now.board.length ? null : h('p', null, startLine(now, j)),
       draw ? h('p', null, draw.what === 'a flush' ? `One more ${suitName(now)} makes you a flush, and ${draw.count} are still out there.` : `${draw.count} cards would make you ${draw.what}.`) : null,
-      priced ? (j ? odds(j) : h('p', { class: 'note', role: 'status' }, 'Working out your chances…')) : now.board.length ? h('p', null, j ? standing(j) : '\u00a0') : null,
+      chanceShown(now) ? chance(now, r, j) : null,
       told ? h('p', { class: 'say-note' }, told.word ? h('b', null, `${told.word}. `) : null, told.text, told.story ? h('span', null, told.story) : null) : null,
       them,
       help(now, r, j),
@@ -579,7 +585,7 @@ export function playScreen(who?: PlayerId): Child {
     }
     if (now.toAct !== YOU) return now.folded[YOU] && !who ? quiet('forward', 'Skip to the end', () => { hurry = true; clearTimeout(timer); carryOn(); }) : null;
     if (beat()?.more) return primary('Next', () => step.set(step.peek() + 1));
-    if (stopped()) return [h('button', { type: 'button', class: 'quiet', onclick: insist }, `${actionLabel(now, stopped()?.action ?? CALL)} anyway`), primary('Choose again', () => stopped.set(undefined))];
+    if (stopped()) return [against(`${actionLabel(now, stopped()?.action ?? CALL)} anyway`, insist), primary('Choose again', () => stopped.set(undefined))];
     if (sizing()) return sizer(now, (a) => void choose(a), () => sizing.set(false));
     const button = (label: string, means: string, go: () => void) => h('button', { type: 'button', class: 'act', disabled: checking, onclick: go }, h('b', null, label), h('small', null, means));
     return h(

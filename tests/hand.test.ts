@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, parse } from '../src/core/cards.ts';
-import { choices } from '../src/core/explain.ts';
+import { amountsMean, choices, worked } from '../src/core/explain.ts';
 import { CALL, FOLD, Hand, RIVER, type Start } from '../src/core/hand.ts';
 import { draw, seeded } from '../src/core/random.ts';
 
@@ -107,11 +107,21 @@ describe('what the buttons do', () => {
     expect(at()).toEqual([
       'Fold: Give up this hand. You lose the 1 you’ve put in.',
       'Call 1: Pay 1 and stay in. If Robin checks, three shared cards come. If Robin raises, you choose again.',
-      'Raise: Put in even more. Robin must pay the same or fold. If Robin folds, you win the pot.',
+      'Raise: Go higher than the bet so far. Robin must pay the same or fold. If Robin folds, you win the pot.',
     ]);
     expect(at(CALL)[0]).toBe('Check: Pay nothing and stay in. Then three shared cards come.');
     expect(at(CALL, CALL)[0]).toBe('Check: Pay nothing and stay in. If Robin checks too, the fourth shared card comes. If Robin bets, you choose again.');
     expect(at(CALL, CALL, CALL, CALL, CALL, CALL, CALL)[0]).toBe('Check: Pay nothing and stay in. Then the cards are shown, and the best five win.');
+    expect(at(CALL, CALL)[1]).toBe('Bet: Be the first to put chips in. Robin must pay the same or fold. If Robin folds, you win the pot.');
+    const sizes = (stacks: number[], ...actions: number[]) => amountsMean(actions.reduce((h, a) => h.act(a), new Hand(deal(stacks, 'As Ad Ks Kd'))), 'Robin');
+    expect(sizes([40, 40]).map(([label]) => label)).toEqual(['Smallest', 'Usual', 'All in']);
+    expect(sizes([40, 40]).at(-1)![1]).toBe('Every chip you have. If Robin folds, you win the pot. If Robin calls, there’s no more betting: the rest of the shared cards come at once, and the best five win. Lose, and you’re out of chips.');
+    expect(sizes([60, 20]).at(-1)).toEqual(['The most', 'As much as Robin can match. If Robin folds, you win the pot. If Robin calls, there’s no more betting: the rest of the shared cards come at once, and the best five win. Lose, and you still have 40 chips.']);
     expect(at(40)).toEqual(['Fold: Give up this hand. You lose the 2 you’ve put in.', 'Call 38: Put in your last 38 and stay in. Then the rest of the shared cards come, and the best five win.']);
+  });
+  it('shows a way to work the chance out that agrees with the lesson', () => {
+    const h = new Hand(deal([40, 40], 'Ah 7h Ks Kd', '9h 2h 4c Js 3c')).act(CALL).act(CALL).act(CALL);
+    expect(worked(h, 0.5, 'Robin')[1]).toBe('You can get close yourself. 9 cards would make you a flush. Two cards are still to come, so count each of them four times: you’d get there about 36 times in 100. You can win without it too, so your real chance is higher.');
+    expect(worked(h.act(CALL).act(CALL), 0.2, 'Robin')[1]).toBe('You can get close yourself. 9 cards would make you a flush. One card is still to come, so count each of them twice: you’d get there about 18 times in 100.');
   });
 });

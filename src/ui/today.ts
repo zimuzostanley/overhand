@@ -1,12 +1,12 @@
 import { cardRow } from './cards.ts';
 import { parse } from '../core/cards.ts';
 import { PLAYERS, type PlayerId } from '../core/players.ts';
-import { h, type Child } from './dom.ts';
+import { batch, h, signal, type Child } from './dom.ts';
 import { handAt, YOU } from './history.ts';
 import { icon } from './icons.ts';
 import { RIVALS } from './play.ts';
 import { change, settings, type Match, type Seats, type Settings, type Theme } from './settings.ts';
-import { choice, iconLink, primary, row } from './widgets.ts';
+import { against, choice, iconLink, primary, quiet, row } from './widgets.ts';
 
 const go = (hash: string) => () => {
   location.hash = hash;
@@ -59,6 +59,19 @@ export function todayScreen(): Child {
 const field = <T extends string>(label: string, options: readonly (readonly [T, string])[], value: () => T, set: (v: T) => Partial<Settings>): Child =>
   h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), choice<T>(label, options, value, (v) => change(set(v))));
 
+/** Back to the very first hand. Asked twice, since it can't be undone. */
+function startOver(): Child {
+  const sure = signal(false);
+  const wipe = () => {
+    batch(() => change({ matches: {}, session: undefined, told: [], lessons: {} }));
+    location.hash = '#today';
+  };
+  return h('div', { class: 'group start-over', 'aria-live': 'polite' }, () =>
+    sure()
+      ? [h('p', null, 'This clears your matches, your chips and how far you’ve got in the lessons. You’ll begin again with the first practice round. Hands you’ve played stay under Hands.'), h('div', { class: 'actions' }, against('Start over', wipe), quiet('back', 'Keep playing', () => sure.set(false)))]
+      : quiet('retry', 'Start over from the beginning', () => sure.set(true)));
+}
+
 export const optionsScreen = (): Child =>
   h(
     'div',
@@ -71,5 +84,6 @@ export const optionsScreen = (): Child =>
       field<Seats>('Players at the big table', [['4', '4'], ['6', '6']], () => settings().seats, (seats) => ({ seats })),
       field<Theme>('Colours', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], () => settings().theme, (theme) => ({ theme })),
       h('p', { class: 'note' }, 'Your matches and hands are kept in this browser, on this device. The chips aren’t worth anything.'),
+      startOver(),
     ),
   );

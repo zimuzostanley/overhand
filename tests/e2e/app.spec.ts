@@ -455,3 +455,47 @@ test('the words behind the game can be looked up', async ({ page }) => {
   await page.goto('/#match-constructor');
   await expect(page.getByRole('button', { name: 'Deal me in' })).toBeVisible();
 });
+
+test('how a chance is worked out is told at the table, and the back button leads back to the same cards', async ({ page }) => {
+  await known(page);
+  await page.goto('/#today');
+  await page.locator('.row').filter({ hasText: 'Noor' }).click();
+  await acts(page).first().or(next(page)).first().waitFor({ timeout: 20_000 });
+  const mine = () => page.locator('.seat.you .card').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  const before = await mine();
+  if (await acts(page).count()) {
+    await page.getByRole('button', { name: 'Hint' }).click();
+    const how = page.getByRole('button', { name: 'How is that worked out?' });
+    await how.click({ timeout: 15_000 });
+    await expect(page.getByText(/^The coach can’t see Noor’s cards either/)).toBeVisible();
+    await how.click();
+    await expect(page.getByText(/^The coach can’t see/)).toHaveCount(0);
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(/#today$/);
+  await expect(page.getByRole('heading', { name: 'One-on-one' })).toBeVisible();
+  await page.goForward();
+  await expect(page.locator('.seat.you')).toBeVisible();
+  expect(await mine()).toEqual(before);
+  await page.goto('/#lesson-outs');
+  await expect(page.locator('.study h1')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.seat.you')).toBeVisible();
+  expect(await mine()).toEqual(before);
+});
+
+test('starting over asks first, then goes back to the first practice round', async ({ page }) => {
+  await known(page);
+  await page.goto('/#options');
+  await page.getByRole('button', { name: 'Start over from the beginning' }).click();
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await page.goto('/#today');
+  await expect(page.getByRole('heading', { name: 'One-on-one' })).toBeVisible();
+  await page.goto('/#options');
+  await page.getByRole('button', { name: 'Start over from the beginning' }).click();
+  await page.getByRole('button', { name: 'Start over', exact: true }).click();
+  await page.getByRole('button', { name: 'Deal me in' }).click();
+  await expect(page.getByRole('heading', { name: 'Warm-up 1 of 3' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Warm-up 1 of 3' })).toBeVisible();
+});

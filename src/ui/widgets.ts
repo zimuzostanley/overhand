@@ -7,6 +7,9 @@ type Act = () => void;
 export const primary = (label: string | (() => string), act: Act, disabled?: () => boolean): HTMLElement =>
   h('button', { type: 'button', class: 'primary', onclick: act, ...(disabled ? { disabled } : {}) }, h('span', null, label), icon('forward'));
 
+/** Going ahead after being told not to. Outlined, so the better way stays the one that stands out. */
+export const against = (label: string, act: Act): HTMLElement => h('button', { type: 'button', class: 'against', onclick: act }, label);
+
 export const quiet = (name: IconName, label: string, act: Act): HTMLElement => h('button', { type: 'button', class: 'quiet', onclick: act }, icon(name), label);
 
 /** Shows something, and hides it again. Its icon is lit while it's showing. */
