@@ -70,6 +70,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .bar-top h1 { flex: 1; min-width: 0; font: var(--strong); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-top .count { font: var(--small); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .bar-top:last-child { margin-bottom: calc(-1 * var(--s3)); }
+.named { display: flex; align-items: center; gap: var(--s2); }
 .brand { display: flex; align-items: center; justify-content: space-between; height: 52px; margin-right: calc(-1 * var(--s3)); font: var(--title); }
 .study-board { flex: none; display: grid; justify-items: center; background: var(--bg); }
 .study-side { flex: 1 0 auto; padding: var(--s2) var(--s4) var(--s4); }

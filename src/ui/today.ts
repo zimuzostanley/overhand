@@ -34,7 +34,7 @@ export function todayScreen(): Child {
   const next = RIVALS.find((id) => !matches[id]?.won);
   const playing = next && under(matches[next]) !== undefined;
   const art = h('div', { class: 'felt welcome', 'aria-hidden': 'true' }, cardRow(parse('As Kh Qd Jc Ts')));
-  const brand = h('div', { class: 'brand' }, 'Overhand', iconLink('settings', 'Settings', '#options'));
+  const brand = h('div', { class: 'brand' }, h('span', { class: 'named' }, h('img', { src: './icon.svg', alt: '', width: 28, height: 28 }), 'Overhand'), iconLink('settings', 'Settings', '#options'));
   if (fresh) {
     return h(
       'div',
