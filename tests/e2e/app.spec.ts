@@ -456,7 +456,7 @@ test('the words behind the game can be looked up', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Deal me in' })).toBeVisible();
 });
 
-test('how a chance is worked out is told at the table, and the back button leads back to the same cards', async ({ page }) => {
+test('what a chance is made of is shown at the table, and the back button leads back to the same cards', async ({ page }) => {
   await known(page);
   await page.goto('/#today');
   await page.locator('.row').filter({ hasText: 'Noor' }).click();
@@ -465,11 +465,12 @@ test('how a chance is worked out is told at the table, and the back button leads
   const before = await mine();
   if (await acts(page).count()) {
     await page.getByRole('button', { name: 'Hint' }).click();
-    const how = page.getByRole('button', { name: 'How is that worked out?' });
+    const how = page.getByRole('button', { name: 'Show the odds' });
     await how.click({ timeout: 15_000 });
-    await expect(page.getByText(/^The coach can’t see Noor’s cards either/)).toBeVisible();
+    await expect(page.locator('.worked th').first()).toHaveText('Noor could have');
+    await expect(page.locator('.worked .all')).toContainText('%');
     await how.click();
-    await expect(page.getByText(/^The coach can’t see/)).toHaveCount(0);
+    await expect(page.locator('.worked')).toHaveCount(0);
   }
   await page.goBack();
   await expect(page).toHaveURL(/#today$/);

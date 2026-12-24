@@ -219,6 +219,17 @@ h3 { margin: 0; font: var(--strong); }
 .lines.bars dd { display: flex; align-items: center; gap: var(--s2); }
 .lines.bars dd span { min-width: 72px; }
 .lines.bars:not(.counts) dd span { min-width: 44px; }
+.worked { width: 100%; display: grid; gap: var(--s2); }
+.worked table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.worked th { padding: 5px var(--s2) 5px 0; font-weight: 400; text-align: left; line-height: 1.25; }
+.worked thead th { font: var(--small); color: var(--text-2); white-space: nowrap; }
+.worked td { padding: 5px var(--s2) 5px 0; white-space: nowrap; }
+.worked td:last-child { width: 36%; padding-right: 0; }
+.worked tbody tr { border-top: 1px solid var(--line); }
+.worked td div { display: flex; align-items: center; gap: var(--s1); }
+.worked td b { min-width: 42px; font-weight: inherit; }
+.worked .meter { background-image: linear-gradient(var(--felt) 0 0); }
+.worked .all > * { font-weight: 600; }
 .meter { flex: 1; height: 8px; border-radius: 2px; background: linear-gradient(var(--accent) 0 0) no-repeat 0 / var(--share) var(--surface); }
 .story { display: grid; }
 .story span { color: var(--text-2); }

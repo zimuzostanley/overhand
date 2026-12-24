@@ -1,7 +1,7 @@
 // The table you play at.
 import { comboOf, DECK, rankName, rankOf, suitOf, type Card } from '../core/cards.ts';
 import { describe, describeTwo, everyones, kicker, kindOf, score } from '../core/evaluate.ts';
-import { actionDone, actionLabel, against as odd, amounts, amountsMean, because, chips, choices, doing, missedBluff, praise as praiseFor, standing, times, wins, worked } from '../core/explain.ts';
+import { actionDone, actionLabel, against as odd, amounts, amountsMean, because, chips, choices, doing, missedBluff, praise as praiseFor, standing, times, wins } from '../core/explain.ts';
 import { BUY_IN, CALL, FOLD, Hand, PREFLOP, type Action } from '../core/hand.ts';
 import { equity, foldsAtATable, verdict, type Judgement } from '../core/judge.ts';
 import { OPENING, openingCards, openingMove, type Beat } from '../core/opening.ts';
@@ -13,7 +13,7 @@ import { ask, yourTurns } from './coach.ts';
 import { batch, computed, effect, h, onCleanup, signal, untracked, type Child } from './dom.ts';
 import { felt, wonBy } from './felt.ts';
 import { boardOf, handAt, hands, keep, mistakesIn, netOf, playerAt, YOU, type Played, type Round } from './history.ts';
-import { likely, odds } from './insight.ts';
+import { likely, odds, chanceTable } from './insight.ts';
 import { noteFor, type Note } from './notes.ts';
 import { orderList } from './order.ts';
 import { change, settings, type Match, type Seats, type Session } from './settings.ts';
@@ -475,10 +475,9 @@ export function playScreen(who?: PlayerId): Child {
 
   /** Who the other player is, when there's only one. */
   const opponent = (now: Hand, r: Round): string | undefined => (now.size === 2 ? playerAt(r, 1).name : undefined);
-  /** Beside a chance: how it was worked out, for this hand. */
-  const how = (): Child => [' ', h('button', { type: 'button', class: 'link', 'aria-expanded': String(working()), onclick: () => working.set(!working.peek()) }, 'How is that worked out?')];
-  const howAnswer = (now: Hand, r: Round, j: Judgement): Child =>
-    working() ? h('div', { class: 'say-note' }, worked(now, j.chance, opponent(now, r)).map((text) => h('p', null, text)), coming(now, YOU) ? h('p', null, h('a', { href: '#lesson-outs' }, 'Practise counting'), '. Your seat is kept.') : null) : null;
+  /** Beside a chance: what it's made of, for this hand. */
+  const how = (): Child => [' ', h('button', { type: 'button', class: 'link', 'aria-expanded': String(working()), onclick: () => { working.set(!working.peek()); if (working.peek()) showAnswer(); } }, 'Show the odds')];
+  const howAnswer = (now: Hand, r: Round, j: Judgement): Child => (working() ? chanceTable(r, now, j) : null);
   const explained = (now: Hand, r: Round): Child =>
     h('dl', { class: 'choices answer' }, (sizing() ? amountsMean : choices)(now, opponent(now, r)).map(([label, does]) => h('div', null, h('dt', null, label), h('dd', null, does))));
   // Before the flop the price alone misleads, unless it's for everything.
@@ -494,7 +493,7 @@ export function playScreen(who?: PlayerId): Child {
     };
     return [
       h('div', { class: 'actions' }, toggle('hint', 'Hint', open === 'hint', flip('hint')), toggle('ask', 'What do the buttons do?', open === 'buttons', flip('buttons'))),
-      open === 'hint' ? (j ? h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), h('p', null, because(now, j, rivalName), chanceShown(now) ? null : how()), chanceShown(now) ? null : howAnswer(now, r, j), likely(r, j)) : h('p', { class: 'note answer', role: 'status' }, 'Thinking…')) : null,
+      open === 'hint' ? (j ? h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), h('p', null, because(now, j, rivalName)), likely(r, j), chanceShown(now) ? null : [h('p', null, how()), howAnswer(now, r, j)]) : h('p', { class: 'note answer', role: 'status' }, 'Thinking…')) : null,
       open === 'buttons' ? explained(now, r) : null,
     ];
   };

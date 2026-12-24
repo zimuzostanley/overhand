@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, parse } from '../src/core/cards.ts';
-import { amountsMean, choices, worked } from '../src/core/explain.ts';
+import { amountsMean, choices, countIt } from '../src/core/explain.ts';
 import { CALL, FOLD, Hand, RIVER, type Start } from '../src/core/hand.ts';
 import { draw, seeded } from '../src/core/random.ts';
 
@@ -121,7 +121,7 @@ describe('what the buttons do', () => {
   });
   it('shows a way to work the chance out that agrees with the lesson', () => {
     const h = new Hand(deal([40, 40], 'Ah 7h Ks Kd', '9h 2h 4c Js 3c')).act(CALL).act(CALL).act(CALL);
-    expect(worked(h, 0.5, 'Robin')[1]).toBe('You can get close yourself. 9 cards would make you a flush. Two cards are still to come, so count each of them four times: you’d get there about 36 times in 100. You can win without it too, so your real chance is higher.');
-    expect(worked(h.act(CALL).act(CALL), 0.2, 'Robin')[1]).toBe('You can get close yourself. 9 cards would make you a flush. One card is still to come, so count each of them twice: you’d get there about 18 times in 100.');
+    expect(countIt(h, 0.5)).toBe('In your head: 9 cards make you a flush, and two cards are still to come. 9 times 4 is about 36% to get there.');
+    expect(countIt(h.act(CALL).act(CALL), 0.05)).toBe('In your head: 9 cards make you a flush, and one card is still to come. 9 times 2 is about 18% to get there. Someone could still have better, so you’d win less often than that.');
   });
 });

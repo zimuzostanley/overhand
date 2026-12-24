@@ -61,24 +61,19 @@ export interface Group {
   readonly share: number;
 }
 
-const total = (read: Read, names: readonly string[], place: (a: Card, b: Card, i: number) => number): Group[] => {
-  const sums = names.map(() => 0);
-  for (let i = 0; i < COMBOS; i++) {
-    if (!read[i]) continue;
-    const k = place(FIRST[i] as number, SECOND[i] as number, i);
-    sums[k] = (sums[k] as number) + (read[i] as number);
-  }
-  return names.map((name, k) => ({ name, share: sums[k] as number }));
-};
+type Place = (a: Card, b: Card) => number;
 
-/** A read in words anyone can picture. */
-export function groupsOf(read: Read, board: readonly Card[]): Group[] {
+/** Kinds of holding anyone can picture, and which of them two cards are. */
+export function kindsOf(board: readonly Card[]): { readonly names: readonly string[]; readonly place: Place } {
   if (!board.length) {
-    return total(read, ['Pair of tens or higher', 'Smaller pair', 'Two high cards', 'An ace and a small card', 'Something else'], (a, b) => {
-      const [hi, lo] = [Math.max(rankOf(a), rankOf(b)), Math.min(rankOf(a), rankOf(b))];
-      if (hi === lo) return hi >= 8 ? 0 : 1;
-      return lo >= 8 ? 2 : hi === 12 ? 3 : 4;
-    });
+    return {
+      names: ['Pair of tens or higher', 'Smaller pair', 'Two high cards', 'An ace and a small card', 'Something else'],
+      place: (a, b) => {
+        const [hi, lo] = [Math.max(rankOf(a), rankOf(b)), Math.min(rankOf(a), rankOf(b))];
+        if (hi === lo) return hi >= 8 ? 0 : 1;
+        return lo >= 8 ? 2 : hi === 12 ? 3 : 4;
+      },
+    };
   }
   const { outs } = strengths(board);
   const more = board.length < 5;
@@ -86,12 +81,27 @@ export function groupsOf(read: Read, board: readonly Card[]): Group[] {
   const middle = middleKind(board);
   const [strong, medium] = middle === 0 ? ['Two pair or better', 'A pair'] : middle === 1 ? ['Three of a kind or better', 'A pair of their own'] : ['Better than the middle', undefined];
   const names = [strong, ...(medium ? [medium] : []), ...(more ? ['One card from a straight or flush'] : []), middle ? 'Only what’s in the middle' : more ? 'Nothing yet' : 'Nothing'];
-  return total(read, names, (a, b, i) => {
-    const kind = kindOf(score([a, b, ...board]));
-    if (kind > middle + (medium ? 1 : 0)) return 0;
-    if (medium && kind === middle + 1) return 1;
-    return more && (outs[i] as number) >= 4 ? names.length - 2 : names.length - 1;
-  });
+  return {
+    names,
+    place: (a, b) => {
+      const kind = kindOf(score([a, b, ...board]));
+      if (kind > middle + (medium ? 1 : 0)) return 0;
+      if (medium && kind === middle + 1) return 1;
+      return more && (outs[comboOf(a, b)] as number) >= 4 ? names.length - 2 : names.length - 1;
+    },
+  };
+}
+
+/** A read in words anyone can picture. */
+export function groupsOf(read: Read, board: readonly Card[]): Group[] {
+  const { names, place } = kindsOf(board);
+  const sums = names.map(() => 0);
+  for (let i = 0; i < COMBOS; i++) {
+    if (!read[i]) continue;
+    const k = place(FIRST[i] as number, SECOND[i] as number);
+    sums[k] = (sums[k] as number) + (read[i] as number);
+  }
+  return names.map((name, k) => ({ name, share: sums[k] as number }));
 }
 
 /** What the middle makes by itself. */

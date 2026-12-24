@@ -81,18 +81,12 @@ export function amountsMean(hand: Hand, name?: string): readonly (readonly [labe
   return amounts(hand).map(([label]) => [label, SIZES[label] ?? all]);
 }
 
-/** Where a chance comes from, and how to get near it without a computer. */
-export function worked(hand: Hand, chance: number, name?: string): readonly string[] {
-  const who = name ? `${name}’s cards` : 'the other players’ cards';
+/** Waiting for a card: the sum anyone can do in their head. */
+export function countIt(hand: Hand, chance: number): string | undefined {
   const draw = coming(hand, hand.toAct);
-  const tries = hand.street === FLOP ? 4 : 2;
-  const rough = draw ? draw.count * tries : 0;
-  return [
-    `The coach can’t see ${who} either. It tries thousands of cards they could be, finishes the hand each time, and counts how often you win.`,
-    draw
-      ? `You can get close yourself. ${draw.count} cards would make you ${draw.what}. ${tries === 4 ? 'Two cards are still to come, so count each of them four times' : 'One card is still to come, so count each of them twice'}: you’d get there about ${rough} times in 100.${chance * 100 > rough + 5 ? ' You can win without it too, so your real chance is higher.' : ''}`
-      : 'Nobody can do that in their head. At a real table, think of which cards would beat you, and whether they’d bet like this with them.',
-  ];
+  if (!draw) return undefined;
+  const times = hand.street === FLOP ? 4 : 2;
+  return `In your head: ${draw.count} cards make you ${draw.what}, and ${times === 4 ? 'two cards are' : 'one card is'} still to come. ${draw.count} times ${times} is about ${draw.count * times}% to get there.${draw.count * times > chance * 100 + 8 ? ' Someone could still have better, so you’d win less often than that.' : ''}`;
 }
 
 /** What a bad choice has in common with others like it. */

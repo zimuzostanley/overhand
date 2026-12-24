@@ -259,4 +259,18 @@ describe('the coach', () => {
     const hand = replay({ stacks: [40, 10], button: 1, cards: parse('Jh Ts As Kd 9c 8c 3h 2s 5d') }, [10]);
     for (const best of [FOLD, last.best]) expect(because(hand, { ...last, best })).not.toMatch(/again/);
   });
+  it('takes the chance apart into rows that add up to it', () => {
+    const styles = [undefined, ...Object.values(PLAYERS).map((p) => p.style)];
+    for (const board of ['', 'Kh 9h 2c 4s 5d']) {
+      const start = { stacks: [40, 40], button: 0, cards: parse(`Ah 7h As Ad ${board || 'Kh 9h 2c 4s 5d'}`) };
+      const j = judge({ start, actions: board ? [CALL, CALL, CALL] : [], styles: styles.slice(0, 2) });
+      const [v] = j.versus;
+      expect(v!.groups.reduce((a, g) => a + g.share, 0)).toBeCloseTo(1, 9);
+      expect(v!.groups.reduce((a, g) => a + g.share * g.win, 0)).toBeCloseTo(j.chance, 9);
+    }
+    // Against several, each one alone is easier than all of them at once.
+    const six = judge({ start: { stacks: [200, 200, 200], button: 0, cards: parse('Ah 7h As Ad Ks Kd Kh 9h 2c 4s 5d') }, actions: [], styles: styles.slice(0, 3) });
+    expect(six.versus.map((v) => v.seat)).toEqual([1, 2]);
+    for (const v of six.versus) expect(v.win).toBeGreaterThan(six.chance);
+  });
 });
