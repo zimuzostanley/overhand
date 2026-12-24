@@ -247,6 +247,7 @@ export function playScreen(who?: PlayerId): Child {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let gone = false;
   let shownBoard = 0;
+  let shownPot = 0;
   onCleanup(() => {
     gone = true;
     clearTimeout(timer);
@@ -399,6 +400,7 @@ export function playScreen(who?: PlayerId): Child {
       insisted.set(false);
       hurry = false;
       shownBoard = 0;
+      shownPot = 0;
       step.set(0);
       set(who ? dealDuel(who, session.peek()) : deal(session.peek()));
     });
@@ -582,7 +584,10 @@ export function playScreen(who?: PlayerId): Child {
     const count = n ?? boardOf(r).length;
     const fresh = Math.max(0, count - shownBoard);
     shownBoard = count;
-    return felt({ round: r, fresh, dealt: n, reveal: Boolean(who) && handAt(r).over, point: beat()?.point }, (seat) => about.set(about.peek() === seat ? undefined : seat));
+    const { pot } = handAt(r);
+    const paid = Math.max(0, pot - shownPot);
+    shownPot = pot;
+    return felt({ round: r, fresh, paid, dealt: n, reveal: Boolean(who) && handAt(r).over, point: beat()?.point }, (seat) => about.set(about.peek() === seat ? undefined : seat));
   };
   // A new question starts at the top of its panel, not where the last one was left.
   effect(() => {
@@ -593,14 +598,6 @@ export function playScreen(who?: PlayerId): Child {
   const title = (): string => {
     const s = session();
     return s.warmup !== undefined ? `Warm-up ${s.warmup + 1} of ${OPENING.length}` : who ? `You and ${PLAYERS[who].name}` : `Hand ${s.count}`;
-  };
-  /** Whose chips are whose, in a match. */
-  const tug = (): Child => {
-    if (!who || session().warmup !== undefined) return null;
-    const now = hand();
-    const total = round().start.stacks.reduce((a, b) => a + b);
-    const mine = (now.over && dealt() === undefined ? now.finalStacks()[YOU] : (now.stacks[YOU] as number) + (now.paid[YOU] as number)) as number;
-    return h('div', { class: 'tug' }, h('span', null, `You ${mine}`), h('div', { class: 'tug-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${(mine / total) * 100}%` })), h('span', null, `${rivalName} ${total - mine}`));
   };
   /** For screen readers, which miss words that arrive along with their box. */
   const spoken = (): string => {
@@ -635,7 +632,7 @@ export function playScreen(who?: PlayerId): Child {
   return h(
     'div',
     { class: 'study play' },
-    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'Leave the table', '#today'), h('h1', null, title), h('span', { class: 'count' }, () => (who && session().warmup === undefined ? `Hand ${session().count}` : '')), iconButton('order', 'What beats what', () => looking.set(!looking.peek()))), tug),
+    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'Leave the table', '#today'), h('h1', null, title), h('span', { class: 'count' }, () => (who && session().warmup === undefined ? `Hand ${session().count}` : '')), iconButton('order', 'What beats what', () => looking.set(!looking.peek())))),
     h('div', { class: 'study-board' }, board),
     h('div', { class: 'study-side' }, panel),
     bar,

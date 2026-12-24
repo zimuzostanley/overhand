@@ -4,6 +4,7 @@ import { chips } from '../core/explain.ts';
 import { CALL, FOLD, Hand, OVER, PREFLOP } from '../core/hand.ts';
 import type { Point } from '../core/lessons.ts';
 import { cardBack, cardRow, cardSpace } from './cards.ts';
+import { pile } from './chips.ts';
 import { h, type Child } from './dom.ts';
 import { boardOf, handAt, playerAt, YOU, type Round } from './history.ts';
 
@@ -37,6 +38,8 @@ export interface FeltView {
   readonly reveal?: boolean;
   /** Cards in the middle that weren't there a moment ago. */
   readonly fresh?: number;
+  /** Chips in the pot that weren't there a moment ago. */
+  readonly paid?: number;
   /** Everyone's all in and the rest is still being dealt: how many cards are out so far. */
   readonly dealt?: number | undefined;
   /** What a lesson is talking about, outlined. */
@@ -46,7 +49,7 @@ export interface FeltView {
 /** Clockwise from your left. Up to three sit across the top; five wrap round the sides. */
 const place = (seat: number, others: number): string => (others < 4 ? `top${seat}` : (['left', 'top1', 'top2', 'top3', 'right'][seat - 1] as string));
 
-export function felt({ round, reveal = false, fresh = 0, dealt, point }: FeltView, tap?: (seat: number) => void): HTMLElement {
+export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, point }: FeltView, tap?: (seat: number) => void): HTMLElement {
   const hand = handAt(round);
   const say = statuses(round);
   const waiting = dealt !== undefined;
@@ -76,12 +79,16 @@ export function felt({ round, reveal = false, fresh = 0, dealt, point }: FeltVie
   const left = 5 - board.length;
   const middle = hand.over && !waiting ? 'Shared cards' : left === 5 ? 'Five shared cards will go here' : left ? `Shared cards, ${left} more to come` : 'Shared cards, all five';
 
+  // One-on-one there's room for everyone's chips. A bigger table shows the pot's. Once it's won, it's in the winner's pile.
+  const stack = (i: number): Child => (hand.size === 2 ? h('div', { class: `stack-of${i === YOU ? ' mine' : ''}` }, pile(final[i] as number, 4, 3)) : null);
+  const pot = hand.pot - hand.unmatched;
+
   return h(
     'div',
     { class: `felt seats${hand.size}` },
-    h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : seat(i))), h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, h('span', null, 'Pot'), h('b', null, String(hand.pot - hand.unmatched)))),
+    h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : [stack(i), seat(i)])), h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, pile(hand.over && !waiting ? 0 : pot, 6, 2, paid), h('span', { class: 'pot-text' }, 'Pot ', h('b', null, String(pot))))),
     h('div', { class: 'middle-name' }, middle),
     h('div', { class: pointed('middle') ? 'middle point' : 'middle', role: 'group', 'aria-label': hand.street === PREFLOP ? 'No cards in the middle yet' : 'In the middle' }, [...cardRow(board, hand.street === OVER && best ? best : undefined, fresh).childNodes], Array.from({ length: 5 - board.length }, cardSpace)),
-    seat(YOU),
+    h('div', { class: 'your-row' }, stack(YOU), seat(YOU)),
   );
 }

@@ -266,7 +266,10 @@ test('a match ends when someone has all the chips, and is counted once', async (
   await robin.click();
   await page.getByRole('button', { name: 'Play again' }).click();
   await expect(page.locator('.count')).toHaveText('Hand 1');
-  await expect(page.locator('.tug')).toContainText('You 40');
+  await expect(page.locator('.seat.you .seat-chips')).toHaveText(/^3[89] chips$/);
+  // Your chips are drawn too, one for one.
+  const mine = Number.parseInt((await page.locator('.seat.you .seat-chips').textContent())!, 10);
+  await expect(page.locator('.stack-of.mine ellipse')).toHaveCount(mine);
 });
 
 test('the words fit above the buttons on a small phone', async ({ page }) => {

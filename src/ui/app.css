@@ -132,13 +132,20 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 /* The table */
 .felt { width: 100%; padding: var(--s3); background: var(--felt); color: var(--felt-text); display: grid; gap: var(--s3); container-type: inline-size; }
 .felt-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); align-items: center; }
-.seats2 .felt-top { grid-template-areas: '. top1 pot'; grid-template-columns: 1fr minmax(156px, 1.6fr) 1fr; }
-.seats2 .seat:not(.you) .card:not(.back) { --w: 32px; }
+.seats2 .felt-top { grid-template-areas: 'stack top1 pot'; grid-template-columns: 1fr minmax(156px, 1.6fr) 1fr; }
 .seats3 .felt-top { grid-template-areas: 'top1 pot top2'; }
 .seats4 .felt-top { grid-template-areas: 'top1 top2 top3' 'pot pot pot'; }
 .seats6 .felt-top { grid-template-areas: 'top1 top2 top3' 'left pot right'; }
-.pot { grid-area: pot; display: flex; align-items: baseline; justify-content: center; gap: var(--s2); font: var(--small); }
-.pot b { font: var(--title); font-variant-numeric: tabular-nums; }
+.pot { grid-area: pot; display: grid; justify-items: center; font: var(--small); }
+.pot-text { line-height: 22px; white-space: nowrap; }
+.pot b { font: var(--title); line-height: 22px; font-variant-numeric: tabular-nums; }
+.pile { display: block; max-width: 100%; height: auto; overflow: visible; fill: var(--chip); stroke: var(--chip-edge); stroke-width: 0.7; }
+.stack-of { grid-area: stack; justify-self: end; align-self: end; }
+/* The same scale for both of you, or the piles couldn't be compared. */
+.stack-of .pile { width: min(56px, 30cqw - 54px); }
+.your-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--s2); }
+.your-row .seat { grid-column: 2; }
+.stack-of.mine { grid-area: 1 / 1; }
 .seat { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); min-width: 0; min-height: 66px; padding: 5px var(--s2); border: 0; border-radius: var(--radius); background: var(--seat); color: var(--text); text-align: left; }
 .seat-text { min-width: 0; display: grid; font: 400 14px/18px var(--font); white-space: nowrap; }
 .seat-name { display: flex; align-items: center; gap: var(--s1); font-weight: 700; }
@@ -147,6 +154,8 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .seat .cards { position: absolute; top: 6px; right: 6px; gap: 2px; }
 .seat .card { --w: 20px; }
 .seat .card.back { --w: 15px; }
+.seats2 .seat:not(.you) .cards { top: 50%; transform: translateY(-50%); }
+.seats2 .seat:not(.you) .card { --w: 28px; }
 .dealer { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-edge); color: var(--card-black); font: 700 11px/1 var(--font); }
 .seat.out:not(.you) { background: color-mix(in srgb, var(--seat) 62%, var(--felt)); }
 .seat.out:not(.you) .cards { opacity: 0.55; }
@@ -263,10 +272,6 @@ h3 { margin: 0; font: var(--strong); }
 .learned { font: var(--strong); }
 .praise { color: var(--good); }
 .beaten svg { color: var(--good); }
-/* Whose chips are whose */
-.tug { display: flex; align-items: center; gap: var(--s2); font: var(--small); font-variant-numeric: tabular-nums; }
-.tug-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.tug i { display: block; height: 100%; background: var(--felt); }
 .study-bar .sizer .act { flex: 1 1 0; padding: 0 var(--s1); white-space: nowrap; }
 .act:disabled { opacity: 0.55; cursor: default; }
 .study-bar:focus { outline: none; }
@@ -294,6 +299,10 @@ h3 { margin: 0; font: var(--strong); }
   .seat-text { line-height: 20px; font-size: 15px; }
   .seat .card { --w: 30px; }
   .seat .card.back { --w: 24px; }
+  .seats2 .seat:not(.you) .card { --w: 40px; }
+  .stack-of .pile { width: 88px; }
+  .pot .pile { width: 128px; }
+  .your-row, .felt-top { column-gap: var(--s3); }
   .play { grid-template-rows: auto auto 1fr; }
   .play .study-side { min-height: 300px; }
   .play .study-bar { align-items: start; align-content: start; }
@@ -309,8 +318,7 @@ h3 { margin: 0; font: var(--strong); }
   .fresh:nth-child(2) { animation-delay: 0.08s; }
   .fresh:nth-child(3) { animation-delay: 0.16s; }
   .meter { transition: background-size 0.3s; }
-  .tug i { transition: width 0.4s; }
-  @keyframes dealt { from { opacity: 0; transform: translateY(-14px); } }
+    @keyframes dealt { from { opacity: 0; transform: translateY(-14px); } }
 }
 
 /* A short phone: give the words more of the screen. */
@@ -339,6 +347,9 @@ h3 { margin: 0; font: var(--strong); }
   .seat-text { font-size: 13px; line-height: 17px; }
   .seat .card { --w: 20px; }
   .seat .card.back { --w: 13px; }
+  .seats2 .seat:not(.you) .card { --w: 28px; }
+  .stack-of .pile { width: 46px; }
+  .pot .pile { width: 84px; }
   .middle .card, .seat.you .card { --w: min(12cqw, 13dvh); }
   .seat.you { padding: var(--s1) var(--s2); }
 }
