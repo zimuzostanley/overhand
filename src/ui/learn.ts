@@ -12,7 +12,7 @@ import { STARTING } from '../core/strength.ts';
 import { WORDS } from '../core/words.ts';
 import { ASIDES, HANDS, inTenThousand, WAYS, worth, type Aside, type Frame } from '../core/why.ts';
 import { stayAwake } from './awake.ts';
-import { cardRow, deckGrid } from './cards.ts';
+import { cardRow, deckGrid, suit } from './cards.ts';
 import { batch, computed, h, onCleanup, signal, untracked, type Child, type Signal } from './dom.ts';
 import { felt } from './felt.ts';
 import { handAt, type Round } from './history.ts';
@@ -113,11 +113,22 @@ function run(): Child {
   }, h('div', { class: 'pad-foot' }, h('button', { type: 'button', class: 'act', onclick: () => line.set(walk()) }, 'Run it again')));
 }
 
+const HIGH_FIRST = [...RANKS].reverse();
+const mark = (r: string): string => (r === 'T' ? '10' : r);
 /** Each straight on its own line, so you can see there are ten and no more. */
 const ladder = (): Child => {
-  const ranks = [...RANKS].reverse().concat('A');
-  return h('div', { class: 'felt rows' }, h('div', { class: 'ladder', role: 'img', 'aria-label': 'Ten straights, from ace-high down to five-high' }, Array.from({ length: 10 }, (_, top) => ranks.map((r, i) => h('i', { class: i >= top && i < top + 5 ? 'on' : undefined }, i >= top && i < top + 5 ? (r === 'T' ? '10' : r) : null)))));
+  const ranks = [...HIGH_FIRST, 'A'];
+  return h('div', { class: 'felt rows' }, h('div', { class: 'ladder', role: 'img', 'aria-label': 'Ten straights, from ace-high down to five-high' }, Array.from({ length: 10 }, (_, top) => ranks.map((r, i) => h('i', { class: i >= top && i < top + 5 ? 'on' : undefined }, i >= top && i < top + 5 ? mark(r) : null)))));
 };
+
+/** All 78 pairs: a column for each number, and a row for each way to choose the suits. */
+const allPairs = (): Child => {
+  const inks = (s: number) => h('span', { class: s === 1 || s === 2 ? 'red' : undefined }, suit(s));
+  return h('div', { class: 'felt rows' }, h('div', { class: 'ways pairs', role: 'img', 'aria-label': 'Thirteen columns of six pairs' }, HIGH_FIRST.map((r) => h('b', null, mark(r))), ([[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]] as const).map(([a, b]) => HIGH_FIRST.map((r) => h('i', { class: r === 'K' ? 'on' : undefined }, inks(a), inks(b))))));
+};
+/** Every two numbers. The other half says the same things backwards. */
+const allCouples = ([a, b]: readonly [string, string]): Child =>
+  h('div', { class: 'felt rows' }, h('div', { class: 'ways couples', role: 'img', 'aria-label': '78 squares, one for each two numbers' }, h('b', null), HIGH_FIRST.map((r) => h('b', null, mark(r))), HIGH_FIRST.map((down, y) => [h('b', null, mark(down)), HIGH_FIRST.map((across, x) => h('i', { class: across === a && down === b ? 'on' : y > x ? 'counts' : undefined }))])));
 
 const [ACROSS, DOWN] = [125, 80];
 /** Which squares belong to whom. Shuffled once, since deals don't come in order. */
@@ -143,16 +154,16 @@ function square(kind: number): Child {
 const term = (sign: string, n: number, what: string, cls = ''): Child => h('div', { class: 'term' }, sign ? h('span', { class: 'sign' }, sign) : null, h('span', { class: `count ${cls}` }, h('b', null, n.toLocaleString()), h('small', null, what)));
 
 /** The sum so far: every number says what it counts. */
-function sumOf({ sum, show }: Frame): Child {
+function sumOf({ sum, show }: Frame, step: Step['more']): Child {
   if ('square' in show) {
     const ways = WAYS[show.square] as number;
     return h('p', { class: 'sum-line' }, h('b', null, ways.toLocaleString()), ` ways, out of ${HANDS.toLocaleString()} hands`);
   }
   if (!sum) return null;
-  return h('div', { class: 'sum' }, sum.map(({ n, what, by }, i) => term(i ? (by ?? '×') : '', n, what)), sum.length > 1 ? term('=', worth(sum), 'ways', 'total') : null);
+  return h('div', { class: 'sum' }, sum.map(({ n, what, by }, i) => term(i ? (by ?? '×') : '', n, what)), sum.length > 1 ? term('=', worth(sum), step === 'deck' && sum.length > 5 ? 'hands' : 'ways', 'total') : null);
 }
 
-const rareLabel = (s: Step['more']): string => (s === 'deck' ? 'How many hands is that?' : s === 0 || s === 1 ? 'Why is it common?' : 'Why is it rare?');
+const rareLabel = ({ more: s, turn }: Step): string => (turn ? `Why is a ${(KINDS[s as number] as string).toLowerCase()} rare?` : s === 'deck' ? 'How many hands is that?' : s === 0 || s === 1 ? 'Why is it common?' : 'Why is it rare?');
 
 const label = (text: string | undefined): Child => (text ? h('span', { class: 'rows-label' }, text) : null);
 
@@ -176,6 +187,8 @@ function look(show: Show): Child {
     return h('div', { class: 'felt rows' }, deckGrid(without([...from, ...taken]), (c) => (taken.includes(c) ? 'helps' : undefined), taken.length ? `${taken.length} cards marked` : `${from.length} cards to choose from`));
   }
   if ('ladder' in show) return ladder();
+  if ('pairs' in show) return allPairs();
+  if ('couples' in show) return allCouples(show.couples);
   if ('square' in show) return square(show.square);
   if ('order' in show) return h('div', { class: 'pad' }, orderList());
   if ('dealing' in show) return dealing();
@@ -316,8 +329,8 @@ export function lessonScreen(id: string): Child {
     const f = frame();
     const more = (['rare', 'past'] as const).filter(asideOf);
     const open = (what: Aside) => () => aside.set(aside.peek()?.what === what ? undefined : { what, at: 0 });
-    const asides = more.length ? h('div', { class: 'actions' }, more.map((what) => toggle(what === 'rare' ? 'hint' : 'past', what === 'past' ? 'Where it’s from' : rareLabel(step().more), aside()?.what === what, open(what)))) : null;
-    if (f) return h('div', { class: 'stack', 'aria-live': 'polite' }, h('h2', null, f.head), h('p', { class: 'say' }, f.say), sumOf(f), asides);
+    const asides = more.length ? h('div', { class: 'actions' }, more.map((what) => toggle(what === 'rare' ? 'hint' : 'past', what === 'past' ? 'Where it’s from' : rareLabel(step()), aside()?.what === what, open(what)))) : null;
+    if (f) return h('div', { class: 'stack', 'aria-live': 'polite' }, h('h2', null, f.head), h('p', { class: 'say' }, f.say), sumOf(f, step().more), asides);
     return h('div', { class: 'stack', 'aria-live': 'polite' }, step().turn ? h('h2', { class: 'good answer' }, step().turn?.options[step().turn?.right ?? 0]) : h('h2', null, step().head ?? ''), h('p', { class: 'say' }, step().say), readSoFar(show()), asides);
   };
 

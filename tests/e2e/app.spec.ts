@@ -113,7 +113,7 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await next(page).click();
 
   // Nothing: betting at Robin is stopped, before anything is lost.
-  await steps('Not such good cards', 'But staying in is free');
+  await steps('The D has moved', 'Not such good cards', 'But staying in is free');
   await act(/^Check/);
   await steps('Nothing here matches', 'You could bet anyway');
   await act(/^Bet/);
@@ -589,7 +589,7 @@ test('how rare a hand is, and where it’s from, is told a step at a time and le
   // The other one takes its place; tapping it again puts the lesson back.
   await past.click();
   await expect(rare).toHaveAttribute('aria-pressed', 'false');
-  await expect(head).toHaveText('It means a straight line');
+  await expect(head).toHaveText('It means one after another');
   await past.click();
   await expect(head).toHaveText('Five in a row');
   // Back from the first step closes it, and Next after the last goes on.

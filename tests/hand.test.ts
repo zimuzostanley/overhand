@@ -106,7 +106,7 @@ describe('what the buttons do', () => {
   it('says what comes next, for this very turn', () => {
     expect(at()).toEqual([
       'Fold: Give up this hand. You lose the 1 you’ve put in.',
-      'Call 1: Pay 1 and stay in. If Robin checks, three shared cards come. If Robin raises, you choose again.',
+      'Call 1: Pay 1 and stay in. If Robin doesn’t raise, three shared cards come. If Robin does, you choose again.',
       'Raise: Go higher than the bet so far. Robin must pay the same or fold. If Robin folds, you win the pot.',
     ]);
     expect(at(CALL)[0]).toBe('Check: Pay nothing and stay in. Then three shared cards come.');

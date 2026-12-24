@@ -9,7 +9,7 @@ const SUIT_PATHS = [
   'M12 2a4.600 4.600 0 0 0-4 6.900A4.600 4.600 0 1 0 11 16.400L9.500 22h5L13 16.400a4.600 4.600 0 1 0 3-7.500A4.600 4.600 0 0 0 12 2z',
 ] as const;
 
-function suit(s: number): SVGSVGElement {
+export function suit(s: number): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');

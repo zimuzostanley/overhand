@@ -177,7 +177,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 
 /* Hands laid out in a lesson */
 .felt.rows { min-height: min(300px, 40dvh); align-content: center; justify-items: center; gap: var(--s4); padding: var(--s4) var(--s3); }
-.rows > div:not(.deck, .pair, .split, .dots, .ladder), .pair > div { display: grid; justify-items: center; gap: 6px; }
+.rows > div:not(.deck, .pair, .split, .dots, .ladder, .ways), .pair > div { display: grid; justify-items: center; gap: 6px; }
 .rows > .pair { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: var(--s3) var(--s5); }
 .rows .card { --w: min(14cqw, 72px); }
 .rows .pair .card { --w: min(12cqw, 64px); }
@@ -212,6 +212,19 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .ladder { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; width: min(100%, 520px); }
 .ladder i { display: grid; place-items: center; height: clamp(17px, 2.6dvh, 28px); border-radius: 3px; background: color-mix(in srgb, var(--felt-text) 12%, transparent); font: 700 13px/1 var(--font); font-style: normal; }
 .ladder .on { background: var(--card); color: var(--card-black); }
+.ways { display: grid; gap: 2px; width: min(100%, 520px); }
+.ways b { display: grid; place-items: center; font: 700 13px/18px var(--font); }
+.ways i { display: grid; place-items: center; border-radius: 3px; background: color-mix(in srgb, var(--felt-text) 12%, transparent); }
+.pairs { grid-template-columns: repeat(13, minmax(0, 1fr)); }
+.pairs i { padding: 3px 0; background: var(--card); color: var(--card-black); }
+.pairs .red { color: var(--card-red); }
+.pairs span { display: grid; }
+.pairs svg { width: 11px; height: 11px; fill: currentColor; }
+.pairs .on, .couples .on { background: var(--helps); }
+.couples { grid-template-columns: repeat(14, minmax(0, 1fr)); width: min(100%, 420px, 42dvh); }
+.couples b { font-size: 11px; line-height: 1; }
+.couples i { aspect-ratio: 1; }
+.couples .counts { background: var(--card); }
 .deals-of { width: min(100%, 520px, 50dvh); }
 .rows > .deals-of { gap: var(--s1); }
 .deals { display: block; width: 100%; overflow: visible; }
@@ -377,6 +390,14 @@ h3 { margin: 0; font: var(--strong); }
   .felt.rows { min-height: 240px; gap: var(--s3); }
 }
 .lines.bars dt { max-width: 190px; }
+
+/* A very small phone: the picture gives way, so that the answer shows. */
+@media (max-width: 899px) and (max-height: 600px) and (orientation: portrait) {
+  .felt.rows { min-height: 172px; padding-block: var(--s2); }
+  .deals-of { width: min(100%, 44dvh); }
+  .ladder i { height: 14px; font-size: 11px; }
+  .couples { width: 34dvh; }
+}
 
 /* A phone on its side: the table on the left, small enough to see whole. */
 @media (orientation: landscape) and (max-height: 500px) {

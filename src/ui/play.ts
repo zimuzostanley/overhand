@@ -593,7 +593,7 @@ export function playScreen(who?: PlayerId): Child {
       { class: 'acts' },
       now.toCall ? button('Fold', 'give up', () => void choose(FOLD)) : null,
       button(actionLabel(now, CALL), now.toCall ? 'stay in' : 'free', () => void choose(CALL)),
-      now.canRaise ? button(now.high ? 'Raise' : 'Bet', now.high ? 'ask for more' : 'make them pay', raise) : null,
+      now.canRaise ? button(now.high ? 'Raise' : 'Bet', now.high ? 'bet more' : 'make them pay', raise) : null,
     );
   };
 

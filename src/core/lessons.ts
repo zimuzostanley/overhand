@@ -32,6 +32,10 @@ export type Show =
   | { readonly order: true }
   /** The deck, with what you may choose `from` left bright and what's `taken` marked. */
   | { readonly pick: { readonly from: string; readonly taken: string } }
+  /** Every pair there is: a column for each number. */
+  | { readonly pairs: true }
+  /** Every two numbers there are, with one couple marked. */
+  | { readonly couples: readonly [string, string] }
   /** Every straight there is. */
   | { readonly ladder: true }
   /** 10,000 deals, with the ones that make this kind of hand marked, beside the kind it only just beats. */
@@ -109,13 +113,13 @@ export const LESSONS: readonly Lesson[] = [
       { show: { rows: [{ label: 'Lowest', cards: '2h 3h 4h 5h 6h' }, { cards: '7h 8h 9h Th' }, { cards: 'Jh Qh Kh Ah' , label: 'Highest' }] }, head: 'Two is low, ace is high', say: 'After ten come the jack, the queen, the king and the ace. The ace is the best card.' },
       { show: { whole: true }, head: 'This is the whole deck', say: 'Thirteen cards in each suit, and four suits. That’s 52 cards, all different.', more: 'deck' },
       { show: { rows: [{ label: 'Pair', cards: 'Ks Kd 9h 7c 4s', lit: 'Ks Kd' }] }, head: 'A hand is five cards', say: 'You want them to match. Two of the same number is a pair.', more: 1 },
-      { show: { rows: [{ label: 'Two pair', cards: 'Js Jd 4h 4c As', lit: 'Js Jd 4h 4c' }] }, head: 'Two pairs are better than one', say: 'Two jacks and two fours. The fifth card doesn’t match anything.', more: 2 },
-      { show: { rows: [{ label: 'Three of a kind', cards: '8s 8d 8h Kc 5s', lit: '8s 8d 8h' }] }, head: 'Three the same', say: 'Three of one number beats two pair.', more: 3 },
-      { show: { rows: [{ label: 'Four of a kind', cards: '7s 7d 7h 7c Qs', lit: '7s 7d 7h 7c' }] }, head: 'All four', say: 'Every seven in the deck. This is much better still, and very rare.', more: 7 },
-      { show: { rows: [{ label: 'Full house', cards: 'Ts Td Th 6c 6s' }] }, head: 'Three and two', say: 'Three of one number and two of another is called a full house.', more: 6 },
+      { show: { rows: [{ label: 'Two pair', cards: 'Js Jd 4h 4c As', lit: 'Js Jd 4h 4c' }] }, head: 'Two pairs are better than one', say: 'Two jacks and two fours. From here on, each new hand beats the one before.', more: 2 },
+      { show: { rows: [{ label: 'Three of a kind', cards: '8s 8d 8h Kc 5s', lit: '8s 8d 8h' }] }, head: 'Three the same', say: 'Three eights. The other two cards don’t match anything.', more: 3 },
       { show: { rows: [{ label: 'Straight', cards: '9s 8d 7d 6c 5h' }] }, head: 'Five in a row', say: 'Nine, eight, seven, six, five. That’s a straight. The suits don’t matter.', more: 4 },
       { show: { rows: [{ label: 'The highest straight', cards: 'Ah Kc Qd Js Th' }, { label: 'The lowest straight', cards: '5c 4d 3s 2h As' }] }, head: 'The ace fits at both ends', say: 'It’s the highest card. But in a straight it can also be a one, just below the two.' },
       { show: { rows: [{ label: 'Flush', cards: 'Kh Jh 8h 5h 3h' }] }, head: 'Five of one suit', say: 'All hearts. That’s a flush. They don’t have to be in a row.', more: 5 },
+      { show: { rows: [{ label: 'Full house', cards: 'Ts Td Th 6c 6s' }] }, head: 'Three and two', say: 'Three of one number and two of another is called a full house.', more: 6 },
+      { show: { rows: [{ label: 'Four of a kind', cards: '7s 7d 7h 7c Qs', lit: '7s 7d 7h 7c' }] }, head: 'All four', say: 'Every seven in the deck. There can’t be a fifth.', more: 7 },
       { show: { rows: [{ label: 'Straight flush', cards: '9c 8c 7c 6c 5c' }] }, head: 'Both at once', say: 'In a row and all one suit. This is the best hand there is, and you may never see one.', more: 8 },
       { show: { rows: [{ label: 'High card', cards: 'Ah Qc 9d 6s 3h', lit: 'Ah' }] }, head: 'And sometimes, nothing', say: 'Nothing matches here. Then all you have is your highest card.', more: 0 },
     ],
@@ -130,7 +134,7 @@ export const LESSONS: readonly Lesson[] = [
       { show: { dealing: true }, head: 'See for yourself', say: 'Deal a few thousand hands and watch which kinds turn up.' },
       { show: { rows: [{ label: 'High card: 50 in 100', cards: 'Ah Qc 9d 6s 3h', lit: 'Ah' }, { label: 'Pair: 42 in 100', cards: 'Ks Kd 9h 7c 4s', lit: 'Ks Kd' }] }, head: 'Most hands are nothing much', say: 'So don’t wait for something amazing. Often one pair is enough to win.' },
       {
-        show: { rows: [{ label: 'First', cards: '9s 9d 9h 4c 4s' }, { label: 'Second', cards: 'Ac Qc Tc 6c 2c' }] },
+        show: { rows: [{ label: 'First', cards: 'Ts Td Th 6c 6s' }, { label: 'Second', cards: 'Ac Qc 9c 5c 2c' }] },
         say: 'A full house is harder to get than a flush, so it wins. The ace doesn’t change that.',
         more: 6,
         turn: { ask: 'A full house or a flush. Which wins?', options: ['First', 'Second'], right: 0, nudge: 'Five of one suit turns up more often than three of one number with two of another.' },

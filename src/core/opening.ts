@@ -52,6 +52,7 @@ export const OPENING: readonly Opening[] = [
     button: 1,
     beats: [
       [
+        { head: 'The D has moved', say: 'It marks the dealer, and moves one player along after every hand. The blinds move too, so this time you paid the 2.', point: 'dealer' },
         { head: 'Not such good cards', say: 'A seven and a four. They’re low, and they don’t match.', point: [0] },
         { head: 'But staying in is free', say: 'It was your turn to pay 2, and Robin has paid 2 as well. So you can check, and see three more cards for nothing.' },
       ],
@@ -75,7 +76,7 @@ export const OPENING: readonly Opening[] = [
       [
         { head: 'Now you have four hearts', say: 'Two are yours and two are in the middle. One more makes a flush.', point: [0, 'middle'] },
         { head: 'But Robin bets 4', say: 'To stay in, you have to pay 4 too. Is that worth it?', point: [1] },
-        { head: 'The bar can tell you', say: 'It fills up to how often you’d win. The mark is how often you need to. Past the mark, it’s worth paying.' },
+        { head: 'The bar can tell you', say: 'You’d pay 4 of a 12-chip pot. So you need to win one time in three: that’s the mark. The bar is how often you would.' },
       ],
       [
         { head: 'That’s your flush', say: 'The four of hearts makes five: two of yours and three in the middle.', point: [0, 'middle'] },

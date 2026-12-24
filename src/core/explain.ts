@@ -33,7 +33,7 @@ export const doing = (hand: Hand, action: Action): string =>
   actionLabel(hand, action).replace(/^\w+/, (v) => ({ Fold: 'Folding', Check: 'Checking', Call: 'Calling', Bet: 'Betting', Raise: 'Raising', All: 'Going all' })[v] ?? v).replace(/^(Going all in), .*/, '$1');
 
 /** A button by the name that's on it, what pressing it does, and what happens after that. */
-export type Meaning = readonly [label: string, does: string, then?: string];
+export type Meaning = readonly [label: string, does: string, then?: string | undefined];
 
 /** What each button means right now. */
 export function choices(hand: Hand, name?: string): readonly Meaning[] {
@@ -46,7 +46,9 @@ export function choices(hand: Hand, name?: string): readonly Meaning[] {
     : after.street !== street
       ? `Then ${next}.`
       : name
-        ? `If ${name} ${toCall ? 'checks' : 'checks too'}, ${next}. If ${name} ${after.high ? 'raises' : 'bets'}, you choose again.`
+        ? toCall
+          ? `If ${name} doesn’t raise, ${next}. If ${name} does, you choose again.`
+          : `If ${name} checks too, ${next}. If ${name} bets, you choose again.`
         : `If anyone after you ${after.high ? 'raises' : 'bets'}, you choose again.`;
   const pay = !toCall ? 'Pay nothing and stay in.' : toCall === hand.stacks[me] ? `Put in your last ${toCall} and stay in.` : `Pay ${toCall} and stay in.`;
   const them = name ? `${name} must pay the same or fold. If ${name} folds, you win the pot.` : 'Everyone else must pay the same or fold. If they all fold, you win the pot.';
@@ -83,7 +85,13 @@ export function amountsMean(hand: Hand, name?: string): readonly Meaning[] {
     left ? `As much as ${name ?? 'anyone'} can match.` : 'Every chip you have.',
     `${name ? `If ${name} folds, you win the pot. If ${name} calls, there’s no more betting: ${end}.` : 'You can’t be made to fold after that.'} ${lose}`,
   ] as const;
-  return amounts(hand).map(([label]) => [label, ...(SIZES[label] ?? all)]);
+  // A raise is said as a total, which surprises anyone who counts what's left in front of them.
+  const paid = hand.paid[hand.toAct] as number;
+  const total = hand.high && paid ? `It’s a total, and counts the ${paid} you’ve already put in.` : undefined;
+  return amounts(hand).map(([label]) => {
+    const [does, then] = SIZES[label] ?? all;
+    return [label, does, label === 'Smallest' ? total : then];
+  });
 }
 
 /** Waiting for a card: the sum anyone can do in their head. */
