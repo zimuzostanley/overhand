@@ -55,6 +55,8 @@ export function chanceTable(r: Round, hand: Hand, j: Judgement): Child {
       h('thead', null, h('tr', null, h('th', { scope: 'col' }, alone ? `${name} could have` : 'Against'), alone ? h('th', { scope: 'col' }, 'How likely') : null, h('th', { scope: 'col' }, 'You’d win'))),
       h('tbody', null, rows.map((x) => line(x)), line([alone ? 'If you both stay in' : 'All of them at once', undefined, j.chance], true)),
     ),
+    h('p', { class: 'note' }, `Nobody looks at ${alone ? `${name}’s` : 'their'} cards. These are all the cards ${alone ? name : 'they'} could have, and the ones that fit how ${alone ? `${name} has` : 'they’ve'} bet count for more.`),
+    h('p', { class: 'note' }, 'Then the rest of the cards are dealt about 8,000 times, to see how often you’d win.'),
     sum ? h('p', null, `${sum} `, h('a', { href: '#lesson-outs' }, 'Practise counting')) : null,
   );
 }

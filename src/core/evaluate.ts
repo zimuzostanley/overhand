@@ -88,12 +88,15 @@ export function bestFive(cards: readonly Card[]): Card[] {
 
 const rankAt = (s: number, place: number): number => (s >> (16 - 4 * place)) & 15;
 
+/** Both ends of a straight. The ace is low below a five. */
+const run = (top: number): string => `${rankName(top === 3 ? 12 : top - 4)} to ${rankName(top)}`;
+
 /** A hand in words, to follow "you have". */
 export function describe(s: number): string {
   const [first, second] = [rankAt(s, 0), rankAt(s, 1)];
   switch (kindOf(s)) {
     case 8:
-      return first === 12 ? 'a royal flush' : `a straight flush to the ${rankName(first)}`;
+      return first === 12 ? 'a royal flush' : `a straight flush, ${run(first)}`;
     case 7:
       return `four ${rankPlural(first)}`;
     case 6:
@@ -101,7 +104,7 @@ export function describe(s: number): string {
     case 5:
       return `a flush, ${rankName(first)} high`;
     case 4:
-      return `a straight to the ${rankName(first)}`;
+      return `a straight, ${run(first)}`;
     case 3:
       return `three ${rankPlural(first)}`;
     case 2:
