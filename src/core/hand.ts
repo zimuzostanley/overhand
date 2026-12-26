@@ -8,6 +8,11 @@ export const BUY_IN = 200;
 /** What each side starts a one-on-one match with. */
 export const DUEL = 40;
 
+/** Hands before the blinds double in a match, so that it can't go on for ever. */
+const DOUBLING = 10;
+/** The big blind in the nth hand of a match. */
+export const blindAt = (count: number): number => BIG_BLIND * 2 ** Math.floor((count - 1) / DOUBLING);
+
 /** An action is a number: FOLD, CALL (a check when it's free), or the total to raise to. */
 export type Action = number;
 export const FOLD = -1;

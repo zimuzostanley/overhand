@@ -9,7 +9,7 @@ import { felt } from './felt.ts';
 import { cardsOf, handAt, hands, keep, mistakesIn, playerAt, titleOf, worthListing, YOU, type Played } from './history.ts';
 import { odds } from './insight.ts';
 import { LESSONS } from '../core/lessons.ts';
-import { details, holding, outcome, priceLine } from './play.ts';
+import { details, holding, outcome, priceLine } from './table.ts';
 import { iconButton, iconLink, primary, quiet, row, showAnswer } from './widgets.ts';
 
 const mistakesText = (n: number): string => (n === 0 ? 'Played well' : n === 1 ? '1 mistake to go through' : `${n} mistakes to go through`);
