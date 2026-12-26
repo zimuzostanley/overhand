@@ -158,6 +158,17 @@ test('says so when the connection drops, and carries on when it’s back', async
   await other.context.close();
 });
 
+test('a friend comes before the computer players', async ({ browser }) => {
+  const { page } = await person(browser);
+  await page.goto('/#match-robin');
+  await expect(acts(page).first().or(page.locator('.study-bar .primary'))).toBeVisible();
+  await page.goto('/#today');
+  const row = page.getByRole('link', { name: /Play a friend/ });
+  await expect(row).toBeInViewport({ ratio: 1 });
+  const [friend, robin] = await Promise.all([row.boundingBox(), page.locator('.today-rows .row').first().boundingBox()]);
+  expect(friend!.y).toBeLessThan(robin!.y);
+});
+
 test('nobody else can sit down, and one player has one seat', async ({ browser }) => {
   const { host, guest, link } = await pair(browser);
   const third = await person(browser);

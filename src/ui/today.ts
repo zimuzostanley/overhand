@@ -54,7 +54,7 @@ export function todayScreen(): Child {
       brand,
       art,
       h('div', { class: 'group' }, h('h1', null, 'Learn poker by playing it'), h('p', null, 'You don’t need to know anything. You’ll play against Robin, who’s part of the app, and learn each rule when you need it.'), h('p', { class: 'note' }, 'It starts with three practice rounds, explained step by step. Then you play a real match.'), h('div', { class: 'actions' }, primary('Deal me in', go('#match-robin')), skip())),
-      h('div', { class: 'today-rows' }, withFriend()),
+      h('div', { class: 'with-friend' }, withFriend()),
     );
   }
   return h(
@@ -62,10 +62,11 @@ export function todayScreen(): Child {
     { class: 'page today' },
     brand,
     art,
+    h('div', { class: 'with-friend' }, withFriend()),
     next
       ? h('div', { class: 'group' }, h('h1', null, playing ? `You and ${PLAYERS[next].name}` : `Next: ${PLAYERS[next].name}`), h('p', null, PLAYERS[next].about), h('div', { class: 'actions' }, primary(playing ? 'Carry on' : `Play ${PLAYERS[next].name}`, go(`#match-${next}`)), matches[next]?.session?.warmup === undefined ? null : skip()))
       : h('div', { class: 'group' }, h('h1', null, 'You’ve beaten everyone'), h('p', null, 'One-on-one, at least. A home game has more people in it, and that changes which cards are worth playing.'), h('div', null, primary('Go to the big table', go('#table')))),
-    h('div', { class: 'today-rows' }, h('h2', { class: 'part' }, 'One-on-one'), RIVALS.map(rival), withFriend(), h('h2', { class: 'part' }, 'The big table'), row('#table', 'Everyone at once', session && session.players.length + 1 === Number(seats) ? `Hand ${session.count}. You have ${session.round.start.stacks[YOU]} chips` : `${seats} players, like a home game`)),
+    h('div', { class: 'today-rows' }, h('h2', { class: 'part' }, 'One-on-one'), RIVALS.map(rival), h('h2', { class: 'part' }, 'The big table'), row('#table', 'Everyone at once', session && session.players.length + 1 === Number(seats) ? `Hand ${session.count}. You have ${session.round.start.stacks[YOU]} chips` : `${seats} players, like a home game`)),
   );
 }
 

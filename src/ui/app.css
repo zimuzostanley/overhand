@@ -342,6 +342,8 @@ h3 { margin: 0; font: var(--strong); }
 .today .brand { margin-bottom: calc(-1 * var(--s3)); }
 .welcome { justify-items: center; padding: var(--s5) var(--s3); border-radius: var(--radius); }
 .welcome .card { --w: min(16cqw, 96px); }
+/* Someone real to play comes before the list of computer players. */
+.with-friend .row { padding: var(--s2) var(--s4); border: 0; border-radius: var(--radius); background: var(--surface); }
 .today .actions { gap: var(--s2) 28px; align-items: center; }
 .field { display: grid; gap: var(--s2); }
 .field-label { font: var(--strong); }
