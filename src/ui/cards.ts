@@ -23,9 +23,9 @@ export const cardFace = (c: Card, cls = ''): HTMLElement => h('span', { class: `
 export const cardBack = (): HTMLElement => h('span', { class: 'card back', 'aria-hidden': 'true' });
 export const cardSpace = (): HTMLElement => h('span', { class: 'card space', 'aria-hidden': 'true' });
 
-/** Cards side by side. With `lit`, the ones that don't count fade. */
-export const cardRow = (cards: readonly Card[], lit?: readonly Card[], fresh = 0): HTMLElement =>
-  h('span', { class: 'cards' }, cards.map((c, i) => cardFace(c, [lit && !lit.includes(c) ? 'dim' : '', fresh && i >= cards.length - fresh ? 'fresh' : ''].filter(Boolean).join(' '))));
+/** Cards side by side. With `lit`, the ones that don't count fade. Those in `made` are outlined. */
+export const cardRow = (cards: readonly Card[], lit?: readonly Card[], fresh = 0, made: readonly Card[] = []): HTMLElement =>
+  h('span', { class: 'cards' }, cards.map((c, i) => cardFace(c, [lit && !lit.includes(c) ? 'dim' : '', made.includes(c) ? 'made' : '', fresh && i >= cards.length - fresh ? 'fresh' : ''].filter(Boolean).join(' '))));
 
 /** All 52, a suit to a row: the cards you can see are faded, the rest carry a mark. */
 export function deckGrid(seen: readonly Card[], mark: (c: Card) => 'helps' | 'hurts' | undefined, label: string): HTMLElement {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from '../src/core/cards.ts';
-import { bestFive, describe as words, kindOf, score, scoreSuits } from '../src/core/evaluate.ts';
+import { makers, bestFive, describe as words, kindOf, score, scoreSuits } from '../src/core/evaluate.ts';
 import { strengths, STARTING } from '../src/core/strength.ts';
 
 const s = (t: string) => score(parse(t));
@@ -36,6 +36,17 @@ describe('which hand wins', () => {
     expect(s('2s 3d Ah Kh Qh Jh Th')).toBe(s('Ah Kh Qh Jh Th'));
     expect(s('9s 9d 9h 5c 5d 5h Ac')).toBe(s('9s 9d 9h 5c 5d'));
     expect(bestFive(parse('2s 7d Ah Kh Qh 3h Th'))).toEqual(parse('Ah Kh Qh 3h Th'));
+  });
+  it('picks out the cards that make a hand what it’s called', () => {
+    const made = (hole: string, board = '') => makers(parse(hole), parse(board)).sort((a, b) => a - b);
+    const cards = (text: string) => parse(text).sort((a, b) => a - b);
+    expect(made('Ts 5d', 'Tc Kh 3s')).toEqual(cards('Ts Tc'));
+    expect(made('Ts 5d', 'Tc Kh Ks 5h 2c')).toEqual(cards('Ts Tc Kh Ks'));
+    expect(made('9s 8d', '7c 6h 5s Ad Ac')).toEqual(cards('9s 8d 7c 6h 5s'));
+    expect(made('9s 9d', '9c Ah Kh')).toEqual(cards('9s 9d 9c'));
+    expect(made('As 7d', 'Kc 9h 3s')).toEqual(cards('As'));
+    expect(made('8s 8d')).toEqual(cards('8s 8d'));
+    expect(made('As Kd')).toEqual([]);
   });
   it('says it in words', () => {
     expect(['9s 9d Kh 7c 3s', '6s 6d Kh Kc 3s', '6s 6d 6h Kc Ks', 'As 2d 3h 4c 5s', '2s 3d 4h 5c 6s', '9h 8h 7h 6h 5h', 'Ah Kh Qh Jh Th'].map((t) => words(s(t)))).toEqual(['a pair of nines', 'two pair, kings and sixes', 'a full house, sixes over kings', 'a straight, ace to five', 'a straight, two to six', 'a straight flush, five to nine', 'a royal flush']);

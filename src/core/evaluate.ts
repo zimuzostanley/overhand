@@ -116,6 +116,16 @@ export function describe(s: number): string {
   }
 }
 
+/** The cards that make your hand what it's called: both tens of a pair, all five of a flush, or your own highest card. */
+export function makers(hole: readonly Card[], board: readonly Card[]): Card[] {
+  const all = [...hole, ...board];
+  const kind = kindOf(score(all));
+  if (kind === 0) return board.length ? [hole.reduce((a, b) => (rankOf(b) > rankOf(a) ? b : a))] : [];
+  // Among the five that count, so a third pair stays out of it.
+  const five = all.length < 5 ? all : bestFive(all);
+  return [1, 2, 3, 7].includes(kind) ? five.filter((c) => five.some((d) => d !== c && rankOf(d) === rankOf(c))) : five;
+}
+
 /** Whether the pair or better is lying in the middle, with nothing of yours in it. */
 export function everyones(s: number, hole: readonly Card[]): boolean {
   const kind = kindOf(s);

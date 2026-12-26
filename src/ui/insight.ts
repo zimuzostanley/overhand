@@ -1,10 +1,12 @@
 // The coach's view, drawn: how often you win beside how often you need to, and
-// what the others most likely hold.
-import { against, countIt, percent, times } from '../core/explain.ts';
+// what anyone can count for themselves.
+import { beats, helps, type Helps } from '../core/count.ts';
+import { against, percent } from '../core/explain.ts';
 import type { Hand } from '../core/hand.ts';
 import type { Judgement } from '../core/judge.ts';
+import { deckGrid } from './cards.ts';
 import { h, type Child } from './dom.ts';
-import { playerAt, type Round } from './history.ts';
+import { YOU } from './history.ts';
 
 /** Your chance as a bar, with a mark at the price. */
 export const odds = (j: Judgement, words = against(j), more?: Child): HTMLElement =>
@@ -15,48 +17,43 @@ export const odds = (j: Judgement, words = against(j), more?: Child): HTMLElemen
     h('p', null, words, more),
   );
 
-const HAS: Readonly<Record<string, string>> = {
-  'Pair of tens or higher': 'a high pair',
-  'Smaller pair': 'a small pair',
-  'An ace and a small card': 'an ace and a small card',
-  'Something else': 'nothing special',
-  'Better than the middle': 'more than what’s in the middle',
-};
-/** A group's name, to follow "has". */
-const has = (name: string): string => HAS[name] ?? name.charAt(0).toLowerCase() + name.slice(1);
-
-/** "Noor most likely has a pair", for whoever has done something to go on. */
-export const likely = (r: Round, j: Judgement): Child =>
-  j.reads.map(({ seat, groups }) => {
-    const [first, second] = [...groups].sort((a, b) => b.share - a.share);
-    if (!first) return null;
-    const also = second && second.share > 0.2 ? `, or ${has(second.name)} (${times(second.share)})` : '';
-    return h('p', null, `${playerAt(r, seat).name} most likely has ${has(first.name)} (${times(first.share)})${also}.`);
-  });
-
-/** Your chance taken apart: what one player could have, or each player when there are more. */
-export function chanceTable(r: Round, hand: Hand, j: Judgement): Child {
-  const [only, ...more] = j.versus;
-  if (!only) return null;
-  const alone = !more.length;
-  const name = playerAt(r, only.seat).name;
-  const rows: readonly (readonly [name: string, share: number | undefined, win: number])[] = alone
-    ? only.groups.filter((g) => g.share >= 0.005).map((g) => [g.name, g.share, g.win])
-    : j.versus.map((v) => [playerAt(r, v.seat).name, undefined, v.win]);
-  const sum = countIt(hand, j.chance);
-  const line = ([what, share, win]: (typeof rows)[number], last = false): Child =>
-    h('tr', { class: last ? 'all' : undefined }, h('th', { scope: 'row' }, what), alone ? h('td', null, share === undefined ? '' : percent(share)) : null, h('td', null, h('div', null, h('b', null, percent(win)), h('i', { class: 'meter', style: `--share:${win * 100}%` }))));
-  return h(
-    'div',
-    { class: 'worked answer' },
-    h(
-      'table',
-      null,
-      h('thead', null, h('tr', null, h('th', { scope: 'col' }, alone ? `${name} could have` : 'Against'), alone ? h('th', { scope: 'col' }, 'How likely') : null, h('th', { scope: 'col' }, 'You’d win'))),
-      h('tbody', null, rows.map((x) => line(x)), line([alone ? 'If you both stay in' : 'All of them at once', undefined, j.chance], true)),
-    ),
-    h('p', { class: 'note' }, `Nobody looks at ${alone ? `${name}’s` : 'their'} cards. These are all the cards ${alone ? name : 'they'} could have, and the ones that fit how ${alone ? `${name} has` : 'they’ve'} bet count for more.`),
-    h('p', { class: 'note' }, 'Then the rest of the cards are dealt about 8,000 times, to see how often you’d win.'),
-    sum ? h('p', null, `${sum} `, h('a', { href: '#lesson-outs' }, 'Practise counting')) : null,
-  );
+/** The sum anyone can do in their head, when it comes out close enough to be worth knowing. */
+function quickSum({ cards, draws, chance }: Helps): string | undefined {
+  if (draws > 2) return undefined;
+  const [n, each] = [cards.length, draws * 2];
+  return Math.abs((n * each) / 100 - chance) <= 0.05 ? `Quick way: ${n} times ${each} is about ${n * each}%.` : undefined;
 }
+
+/** The cards that help you, picked out from the ones you can't see. */
+function toCome(hand: Hand): Child {
+  const found = helps(hand.hole(YOU), hand.board);
+  if (!found) return null;
+  const { cards, kinds, unseen, draws, chance } = found;
+  const n = cards.length;
+  const seen = [...hand.hole(YOU), ...hand.board];
+  const as = (name: string): string => (/^(pair|straight|flush|full)/.test(name) ? `a ${name}` : name);
+  const come = draws === 3 ? 'Three come next' : draws === 2 ? 'Two are still to come' : 'One is still to come';
+  return [
+    h('h3', null, 'Cards that help you'),
+    n ? deckGrid(seen, (c) => (cards.includes(c) ? 'helps' : undefined), `${n} of the ${unseen} cards you can’t see help you`) : null,
+    h('p', null, n ? kinds.length === 1 ? `${n} of the ${unseen} cards you can’t see would give you ${as(kinds[0]?.[0] ?? '')}.` : `${n} of the ${unseen} cards you can’t see would help: ${kinds.map(([name, count]) => `${count} for ${as(name)}`).join(', ')}.` : 'No single card would make you a better kind of hand.'),
+    n ? h('p', null, `${come}, so you get one ${percent(chance)} of the time.`, ' ', quickSum(found)) : null,
+  ];
+}
+
+/** The hands that beat yours as things stand. */
+function ahead(hand: Hand): Child {
+  const found = beats(hand.hole(YOU), hand.board);
+  if (!found) return null;
+  const { ways, ahead: better, level, kinds } = found;
+  const n = (x: number): string => x.toLocaleString('en');
+  return [
+    h('h3', null, 'Hands that beat you now'),
+    kinds.length ? h('dl', { class: 'lines' }, kinds.map(([name, count]) => [h('dt', null, name), h('dd', null, n(count))])) : null,
+    h('p', null, `${better ? `That’s ${n(better)} of the ${n(ways)} two-card hands someone could have, or ${percent(better / ways)}.` : `None of the ${n(ways)} two-card hands someone could have beats you.`}${level ? ` Another ${n(level)} ${level === 1 ? 'is' : 'are'} level with you.` : ''}`),
+    h('p', { class: 'note' }, `Your chance of winning is a different number, because ${hand.board.length < 5 ? 'more cards are coming and ' : ''}how people bet is a clue to what they have.`),
+  ];
+}
+
+/** Counted from the cards, with no guessing about anyone. */
+export const counting = (hand: Hand): Child => h('div', { class: 'worked answer' }, toCome(hand), ahead(hand), h('p', null, h('a', { href: '#lesson-outs' }, 'Practise counting')));

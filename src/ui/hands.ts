@@ -7,7 +7,7 @@ import { cardRow } from './cards.ts';
 import { computed, h, onCleanup, signal, untracked, type Child } from './dom.ts';
 import { felt } from './felt.ts';
 import { cardsOf, handAt, hands, keep, mistakesIn, playerAt, titleOf, worthListing, YOU, type Played } from './history.ts';
-import { likely, odds } from './insight.ts';
+import { odds } from './insight.ts';
 import { LESSONS } from '../core/lessons.ts';
 import { details, holding, outcome, priceLine } from './play.ts';
 import { iconButton, iconLink, primary, quiet, row, showAnswer } from './widgets.ts';
@@ -95,7 +95,6 @@ export function reviewScreen(id: string): Child {
       h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : v.cost > 1 ? 'not the best' : 'as good as any')),
       h('p', { class: 'muted' }, `You had ${holding(hand)}.`),
       j.toCall && hand.board.length ? odds(j, why) : h('p', null, why),
-      likely(p, j),
       lesson ? h('p', { class: 'note' }, 'Lesson: ', h('a', { href: `#lesson-${lesson.id}` }, lesson.title)) : null,
     );
   };

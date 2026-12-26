@@ -1,7 +1,7 @@
 // The table you play at.
 import { comboOf, DECK, rankName, rankOf, suitOf, type Card } from '../core/cards.ts';
-import { describe, describeTwo, everyones, kicker, kindOf, score } from '../core/evaluate.ts';
-import { actionDone, actionLabel, against as odd, amounts, amountsMean, because, chips, choices, doing, missedBluff, praise as praiseFor, standing, times, wins } from '../core/explain.ts';
+import { describe, describeTwo, everyones, kicker, kindOf, makers, score } from '../core/evaluate.ts';
+import { actionDone, actionLabel, against as odd, amounts, amountsMean, because, chips, choices, doing, missedBluff, praise as praiseFor, standing, wins } from '../core/explain.ts';
 import { BUY_IN, CALL, FOLD, Hand, PREFLOP, type Action } from '../core/hand.ts';
 import { equity, foldsAtATable, verdict, type Judgement } from '../core/judge.ts';
 import { OPENING, openingCards, openingMove, type Beat } from '../core/opening.ts';
@@ -14,7 +14,7 @@ import { ask, yourTurns } from './coach.ts';
 import { batch, computed, effect, h, onCleanup, signal, untracked, type Child } from './dom.ts';
 import { felt, wonBy } from './felt.ts';
 import { boardOf, handAt, hands, keep, mistakesIn, netOf, playerAt, YOU, type Played, type Round } from './history.ts';
-import { likely, odds, chanceTable } from './insight.ts';
+import { counting, odds } from './insight.ts';
 import { noteFor, type Note } from './notes.ts';
 import { orderList } from './order.ts';
 import { change, settings, type Match, type Seats, type Session } from './settings.ts';
@@ -217,7 +217,7 @@ export function playScreen(who?: PlayerId): Child {
   const coached = settings.peek().coach === 'on';
   /** What you've asked to see this turn. */
   const asked = signal<'hint' | 'info' | 'buttons' | undefined>(undefined);
-  /** Whether you've asked where the chance comes from. */
+  /** Whether you've asked to have the cards counted. */
   const working = signal(false);
   const sizing = signal(false);
   /** Whether being shy with a good hand has been stopped in this match. After that it's only mentioned. */
@@ -329,7 +329,7 @@ export function playScreen(who?: PlayerId): Child {
       const tip = `bluff-${who}`;
       const teach = rivalName && now.board.length && missedBluff(j, action) && !settings.peek().told.includes(tip);
       if (teach) change({ told: [...settings.peek().told, tip] });
-      let text = teach ? `That’s safe. But ${rivalName} folds to a ${now.high ? 'raise' : 'bet'} here ${times(v.best.folds ?? 0)}, so even a bluff would pay.` : again ? `You could have ${now.high ? 'raised' : 'bet'} there. ${because(now, j, rivalName, action)}` : v.mistake ? undefined : praiseFor(now, j, action, rivalName);
+      let text = teach ? `That’s safe. But ${rivalName} folds to a ${now.high ? 'raise' : 'bet'} here so often that even a bluff would pay.` : again ? `You could have ${now.high ? 'raised' : 'bet'} there. ${because(now, j, rivalName, action)}` : v.mistake ? undefined : praiseFor(now, j, action, rivalName);
       // Prices and close calls mean nothing until they've been explained.
       if (session.peek().warmup !== undefined && !/^Good (bet|raise|check)/.test(text ?? '')) text = undefined;
       if (text?.startsWith('Good')) {
@@ -476,16 +476,16 @@ export function playScreen(who?: PlayerId): Child {
 
   /** Who the other player is, when there's only one. */
   const opponent = (now: Hand, r: Round): string | undefined => (now.size === 2 ? playerAt(r, 1).name : undefined);
-  /** Beside a chance: what it's made of, for this hand. */
-  const how = (): Child => [' ', h('button', { type: 'button', class: 'link', 'aria-expanded': String(working()), onclick: () => { working.set(!working.peek()); if (working.peek()) showAnswer(); } }, 'Show the odds')];
-  const howAnswer = (now: Hand, r: Round, j: Judgement): Child => (working() ? chanceTable(r, now, j) : null);
+  /** Beside a chance: what can be counted. */
+  const how = (): Child => [' ', h('button', { type: 'button', class: 'link', 'aria-expanded': String(working()), onclick: () => { working.set(!working.peek()); if (working.peek()) showAnswer(); } }, 'Count the cards')];
+  const howAnswer = (now: Hand): Child => (working() ? counting(now) : null);
   const explained = (now: Hand, r: Round): Child =>
     h('dl', { class: 'choices answer' }, (sizing() ? amountsMean : choices)(now, opponent(now, r)).map(([label, does, then]) => h('div', null, h('dt', null, label), h('dd', null, does, then ? h('span', null, then) : null))));
   // Before the flop the price alone misleads, unless it's for everything.
   const priced = (now: Hand): boolean => now.toCall > 0 && (now.board.length > 0 || now.toCall === now.stacks[YOU]);
   const chanceShown = (now: Hand): boolean => priced(now) || (now.board.length > 0 && !beat());
-  const chance = (now: Hand, r: Round, j: Judgement | undefined): Child =>
-    !j ? h('p', { class: 'note', role: 'status' }, 'Working out your chances…') : [now.toCall ? odds(j, odd(j), how()) : h('p', null, standing(j), how()), howAnswer(now, r, j)];
+  const chance = (now: Hand, j: Judgement | undefined): Child =>
+    !j ? h('p', { class: 'note', role: 'status' }, 'Working out your chances…') : [now.toCall ? odds(j, odd(j), how()) : h('p', null, standing(j), how()), howAnswer(now)];
   const help = (now: Hand, r: Round, j: Judgement | undefined): Child => {
     const open = asked();
     const info = note();
@@ -495,7 +495,7 @@ export function playScreen(who?: PlayerId): Child {
     };
     return [
       h('div', { class: 'actions' }, toggle('hint', 'Hint', open === 'hint', flip('hint')), info ? toggle('info', info.name, open === 'info', flip('info')) : null, toggle('ask', 'What do the buttons do?', open === 'buttons', flip('buttons'))),
-      open === 'hint' ? (j ? h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), h('p', null, because(now, j, rivalName)), likely(r, j), chanceShown(now) ? null : [h('p', null, how()), howAnswer(now, r, j)]) : h('p', { class: 'note answer', role: 'status' }, 'Thinking…')) : null,
+      open === 'hint' ? (j ? h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), h('p', null, because(now, j, rivalName)), chanceShown(now) ? null : [h('p', null, how()), howAnswer(now)]) : h('p', { class: 'note answer', role: 'status' }, 'Thinking…')) : null,
       open === 'info' && info ? h('p', { class: 'say-note answer' }, info.text, info.story ? h('span', null, info.story) : null) : null,
       open === 'buttons' ? explained(now, r) : null,
     ];
@@ -548,7 +548,7 @@ export function playScreen(who?: PlayerId): Child {
         step() ? null : well(),
         h('h2', null, said.head),
         said.choices ? explained(now, r) : h('p', null, said.say),
-        said.more ? null : [priced(now) ? chance(now, r, j) : null, help(now, r, j)],
+        said.more ? null : [priced(now) ? chance(now, j) : null, help(now, r, j)],
         them,
       );
     }
@@ -563,7 +563,7 @@ export function playScreen(who?: PlayerId): Child {
       h('h2', null, `You have ${holding(now)}`),
       now.board.length ? null : h('p', null, startLine(now, j)),
       draw ? h('p', null, draw.what === 'a flush' ? `One more ${suitName(now)} makes you a flush, and ${draw.count} are still out there.` : `${draw.count} cards would make you ${draw.what}.`) : null,
-      chanceShown(now) ? chance(now, r, j) : null,
+      chanceShown(now) ? chance(now, j) : null,
       them,
       help(now, r, j),
     );
@@ -620,7 +620,9 @@ export function playScreen(who?: PlayerId): Child {
     const { pot } = handAt(r);
     const paid = Math.max(0, pot - shownPot);
     shownPot = pot;
-    return felt({ round: r, fresh, paid, dealt: n, reveal: Boolean(who) && handAt(r).over, point: beat()?.point }, (seat) => about.set(about.peek() === seat ? undefined : seat));
+    const now = handAt(r);
+    const made = asked() === 'hint' && !now.over && now.toAct === YOU ? makers(now.hole(YOU), now.board) : undefined;
+    return felt({ round: r, fresh, paid, dealt: n, made, reveal: Boolean(who) && handAt(r).over, point: beat()?.point }, (seat) => about.set(about.peek() === seat ? undefined : seat));
   };
   // A new question starts at the top of its panel, not where the last one was left.
   effect(() => {

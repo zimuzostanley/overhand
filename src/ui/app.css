@@ -128,6 +128,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .card.back { background: var(--card-back); box-shadow: inset 0 0 0 1px var(--card-edge), inset 0 0 0 calc(var(--w) * 0.12) var(--card), inset 0 0 0 calc(var(--w) * 0.12 + 1px) var(--card-edge); }
 .card.space { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--felt-text) 28%, transparent); }
 .card.dim { opacity: 0.42; }
+.card.made { box-shadow: 0 0 0 3px var(--good); }
 .cards { display: inline-flex; gap: calc(var(--s1) * 0.75); }
 
 /* The table */
@@ -256,16 +257,7 @@ h3 { margin: 0; font: var(--strong); }
 .lines.bars dd span { min-width: 72px; }
 .lines.bars:not(.counts) dd span { min-width: 44px; }
 .worked { width: 100%; display: grid; gap: var(--s2); }
-.worked table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.worked th { padding: 5px var(--s2) 5px 0; font-weight: 400; text-align: left; line-height: 1.25; }
-.worked thead th { font: var(--small); color: var(--text-2); white-space: nowrap; }
-.worked td { padding: 5px var(--s2) 5px 0; white-space: nowrap; }
-.worked td:last-child { width: 36%; padding-right: 0; }
-.worked tbody tr { border-top: 1px solid var(--line); }
-.worked td div { display: flex; align-items: center; gap: var(--s1); }
-.worked td b { min-width: 42px; font-weight: inherit; }
-.worked .meter { background-image: linear-gradient(var(--felt) 0 0); }
-.worked .all > * { font-weight: 600; }
+.worked h3:not(:first-child) { margin-top: var(--s3); }
 .meter { flex: 1; height: 8px; border-radius: 2px; background: linear-gradient(var(--accent) 0 0) no-repeat 0 / var(--share) var(--surface); }
 .story { display: grid; }
 .story span { color: var(--text-2); }
@@ -307,11 +299,12 @@ h3 { margin: 0; font: var(--strong); }
 .quiet[aria-pressed='true'] .mark { stroke: var(--on-lit); }
 .icon-button[aria-pressed='true'] { background: var(--fill); }
 .link { padding: var(--s2) 0; margin: calc(-1 * var(--s2)) 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-align: left; }
-.choices { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); }
+.choices { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3) var(--s4); }
 .choices > div { display: contents; }
 /* The shape of the button it's about, but not blue: this one isn't for tapping. */
-.choices dt { align-self: start; padding: var(--s1) var(--s2); border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font: var(--strong); text-align: center; white-space: nowrap; }
-.choices dd { margin: 0; padding-top: 3px; }
+/* The first line of each side sits level. */
+.choices dt { font-weight: 600; white-space: nowrap; }
+.choices dd { margin: 0; }
 .choices dd span { display: block; color: var(--text-2); }
 .against { height: var(--control); padding: 0 var(--s3); margin-right: auto; border: 0; border-radius: var(--radius); box-shadow: inset 0 0 0 2px var(--bad); background: none; color: var(--bad); font: var(--strong); line-height: 1.15; }
 .actions .against { margin-right: 0; }

@@ -472,6 +472,41 @@ test('anyone who knows the rules can skip the practice, before it or during it',
   await expect(page.getByRole('heading', { name: 'You and Robin' })).toBeVisible();
 });
 
+test('each button’s name sits level with what it does', async ({ page }) => {
+  await known(page, { coach: 'off' });
+  await myTurn(page);
+  await page.getByRole('button', { name: 'What do the buttons do?' }).click();
+  // Both at once, because the answer is still sliding into view.
+  const gaps = await page.locator('.choices > div').evaluateAll((rows) => rows.map((row) => {
+    const [name, does] = [...row.children].map((e) => {
+      const words = document.createRange();
+      words.selectNodeContents(e);
+      return (words.getClientRects()[0] as DOMRect).y;
+    }) as [number, number];
+    return Math.abs(name - does);
+  }));
+  expect(gaps.length).toBeGreaterThan(1);
+  for (const gap of gaps) expect(gap).toBeLessThan(1);
+});
+
+test('a hint outlines the cards that make your hand, and only while it’s open', async ({ page }) => {
+  await known(page, { coach: 'off' });
+  await myTurn(page);
+  for (let i = 0; i < 12 && !(await page.locator('.middle .card:not(.space)').count()); i++) {
+    if (await next(page).count()) await next(page).click();
+    else if (await acts(page).count()) await acts(page).filter({ hasText: /Call|Check/ }).click();
+    await acts(page).first().or(next(page)).first().waitFor({ timeout: 20_000 });
+    await page.waitForTimeout(400);
+  }
+  if (!(await acts(page).count())) return;
+  const made = page.locator('.felt .card.made');
+  await expect(made).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(made.first()).toBeVisible();
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(made).toHaveCount(0);
+});
+
 test('words are explained only when asked, and the explanation can be put away', async ({ page }) => {
   await known(page, { coach: 'off', told: ['blinds'] });
   await myTurn(page);
@@ -523,10 +558,12 @@ test('what a chance is made of is shown at the table, and the back button leads 
   const before = await mine();
   if (await acts(page).count()) {
     await page.getByRole('button', { name: 'Hint' }).click();
-    const how = page.getByRole('button', { name: 'Show the odds' });
+    const how = page.getByRole('button', { name: 'Count the cards' });
     await how.click({ timeout: 15_000 });
-    await expect(page.locator('.worked th').first()).toHaveText('Noor could have');
-    await expect(page.locator('.worked .all')).toContainText('%');
+    await expect(page.locator('.worked h3').first()).toHaveText('Cards that help you');
+    await expect(page.locator('.worked .pip.helps').first()).toBeVisible();
+    await expect(page.locator('.worked .pip.seen')).toHaveCount(2);
+    await expect(page.locator('.worked')).toContainText('% of the time');
     await how.click();
     await expect(page.locator('.worked')).toHaveCount(0);
   }

@@ -2,7 +2,6 @@
 // said that wasn't worked out for this exact hand.
 import { CALL, FLOP, FOLD, Hand, PREFLOP, RIVER, type Action } from './hand.ts';
 import { sizes, strong, verdict, type Judgement, type Option } from './judge.ts';
-import { coming } from './outs.ts';
 
 export const percent = (x: number): string => {
   const p = Math.round(x * 100);
@@ -94,14 +93,6 @@ export function amountsMean(hand: Hand, name?: string): readonly Meaning[] {
   });
 }
 
-/** Waiting for a card: the sum anyone can do in their head. */
-export function countIt(hand: Hand, chance: number): string | undefined {
-  const draw = coming(hand, hand.toAct);
-  if (!draw) return undefined;
-  const times = hand.street === FLOP ? 4 : 2;
-  return `In your head: ${draw.count} cards make you ${draw.what}, and ${times === 4 ? 'two cards are' : 'one card is'} still to come. ${draw.count} times ${times} is about ${draw.count * times}% to get there.${draw.count * times > chance * 100 + 8 ? ' Someone could still have better, so you’d win less often than that.' : ''}`;
-}
-
 /** What a bad choice has in common with others like it. */
 export type Habit = 'loose' | 'price' | 'folded' | 'passive' | 'pushy' | 'size';
 /** The lesson for each. */
@@ -165,7 +156,7 @@ export function because(hand: Hand, j: Judgement, rival?: string, taken?: Action
     return `The price is fine now, but ${rival ?? 'someone'} will often bet again, and you’d have to pay twice.`;
   }
   if (best.action === CALL && j.toCall) {
-    if (other) return `If you raise and ${calls}, you’d ${wins(other.called ?? 0)}. Calling costs less and keeps you in.`;
+    if (other) return `${(other.called ?? 0) < 0.5 ? `If you raise and ${calls}, you’re probably behind.` : 'A raise wouldn’t win you much more.'} Calling costs less and keeps you in.`;
     if (enough) return `${against(j)} ${early ? 'So it’s worth seeing more cards.' : 'So it’s worth paying.'}`;
     if (early) return duel ? 'It’s close, but there’s only one player to beat, so it’s worth a look.' : 'It’s close, but these cards are strong enough to see the flop.';
     return hand.street === RIVER ? 'It’s so close that it hardly matters.' : `${against(j)} But you’ll win more chips if your card comes, and that makes up for it.`;
@@ -173,16 +164,15 @@ export function because(hand: Hand, j: Judgement, rival?: string, taken?: Action
   if (best.action === CALL) {
     if (!raise || (raise.called ?? 0) >= 0.5) return `Checking is free, and a ${hand.high ? 'raise' : 'bet'} wouldn’t win you much more here.`;
     const verb = hand.high ? 'raise' : 'bet';
-    const called = raise.called ?? 0;
-    if (j.chance >= 0.5 && duel && (raise.folds ?? 0) >= 0.25) return `Checking is free. ${rival ?? 'They'} would fold the hands you beat, and when ${calls}, you’d ${called < 0.05 ? '' : 'only '}${wins(called)}.`;
-return `Checking is free. If you ${verb} and ${calls}, you’d ${called >= 0.05 && called < j.chance - 0.1 ? 'only ' : ''}${wins(called)}.`;
+    if (j.chance >= 0.5 && duel && (raise.folds ?? 0) >= 0.25) return `Checking is free. If you ${verb}, ${rival ?? 'they'} would mostly fold the hands you beat, and call with better ones.`;
+return `Checking is free. If you ${verb} and ${calls}, you’re probably behind.`;
   }
   const { called = 0, folds = 0 } = best;
-  if (called >= 0.5) return `Even when ${calls}, you ${wins(called)}. So get more chips in.`;
-  if (strong(best)) return `When ${calls}, you ${wins(called)}. With this many players, that’s worth a raise.`;
+  if (called >= 0.5) return `You’re probably ahead even when ${calls}, so get more chips in.`;
+  if (strong(best)) return 'With this many players, your cards win more than their share. That’s worth a raise.';
   const risk = best.action - j.already;
-  if (folds > risk / (risk + j.pot)) return `${gone} ${times(folds)}, and that alone makes it worth it.`;
-  return `It can win two ways. ${gone} ${times(folds)}, and otherwise you still ${wins(called)}.`;
+  if (folds > risk / (risk + j.pot)) return `${gone} often enough here that it pays off by itself.`;
+  return `It can win two ways: ${rival ?? 'they'} may fold, and if not, your cards can still win.`;
 }
 
 /** What was right about a choice, short enough to read on the way to the next one. */

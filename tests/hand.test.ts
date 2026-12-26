@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, parse } from '../src/core/cards.ts';
-import { amountsMean, choices, countIt } from '../src/core/explain.ts';
+import { amountsMean, choices } from '../src/core/explain.ts';
 import { CALL, FOLD, Hand, RIVER, type Start } from '../src/core/hand.ts';
 import { draw, seeded } from '../src/core/random.ts';
 
@@ -118,10 +118,5 @@ describe('what the buttons do', () => {
     expect(sizes([40, 40]).at(-1)!.slice(1)).toEqual(['Every chip you have.', 'If Robin folds, you win the pot. If Robin calls, there’s no more betting: the rest of the shared cards come at once, and the best five win. Lose, and you’re out of chips.']);
     expect(sizes([60, 20]).at(-1)).toEqual(['The most', 'As much as Robin can match.', 'If Robin folds, you win the pot. If Robin calls, there’s no more betting: the rest of the shared cards come at once, and the best five win. Lose, and you still have 40 chips.']);
     expect(at(40)).toEqual(['Fold: Give up this hand. You lose the 2 you’ve put in.', 'Call 38: Put in your last 38 and stay in. Then the rest of the shared cards come, and the best five win.']);
-  });
-  it('shows a way to work the chance out that agrees with the lesson', () => {
-    const h = new Hand(deal([40, 40], 'Ah 7h Ks Kd', '9h 2h 4c Js 3c')).act(CALL).act(CALL).act(CALL);
-    expect(countIt(h, 0.5)).toBe('In your head: 9 cards make you a flush, and two cards are still to come. 9 times 4 is about 36% to get there.');
-    expect(countIt(h.act(CALL).act(CALL), 0.05)).toBe('In your head: 9 cards make you a flush, and one card is still to come. 9 times 2 is about 18% to get there. Someone could still have better, so you’d win less often than that.');
   });
 });

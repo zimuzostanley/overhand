@@ -26,7 +26,7 @@ node scripts/look.ts URL  # pictures of every screen, in .look/
 
 ## How the coach works
 
-`reads.ts` starts each opponent with every possible hand and reweights it by how likely that player is to have acted as they did. `judge.ts` deals the rest of the hand 8,000 times from those reads and plays every choice to the end against the same players. A choice is a mistake when it costs a clear amount on average. Passing up a bluff never counts as one, and at a full table folding weak cards is always right. The coach never looks at anyone's cards or at who won.
+`reads.ts` starts each opponent with every possible hand and reweights it by how likely that player is to have acted as they did. `judge.ts` deals the rest of the hand 8,000 times from those reads and plays every choice to the end against the same players. A choice is a mistake when it costs a clear amount on average. Passing up a bluff never counts as one, and at a full table folding weak cards is always right. The coach never looks at anyone's cards or at who won. `count.ts` counts what a reader could count for themselves, the cards that help and the hands that beat them, with no guess about anyone.
 
 So its advice is about these players, not a perfect opponent. The chances and prices the lessons quote are worked out again in `tests/lessons.test.ts`.
 

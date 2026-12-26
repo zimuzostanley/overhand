@@ -6,7 +6,7 @@ import { CALL, FOLD, Hand, PREFLOP, RIVER, replay, TURN, type Action, type Start
 import { score } from './evaluate.ts';
 import { coming } from './outs.ts';
 import { decide, lean, spotOf, STEADY, type Style } from './players.ts';
-import { groupsOf, kindsOf, readTable, type Group, type Read } from './reads.ts';
+import { readTable, type Read } from './reads.ts';
 import { draw, seeded, type Random } from './random.ts';
 import { PREFLOP_RANK, strengths, type Strengths } from './strength.ts';
 
@@ -40,16 +40,6 @@ export interface Judgement {
   readonly players: number;
   /** Before the flop at a full table, with cards a solid player would fold. */
   readonly loose: boolean;
-  readonly reads: readonly { readonly seat: number; readonly groups: readonly Group[] }[];
-  /** Your chance taken apart: against each player still in, and against each kind of cards they could have. */
-  readonly versus: readonly Versus[];
-}
-
-export interface Versus {
-  readonly seat: number;
-  /** How often you'd beat this player alone. */
-  readonly win: number;
-  readonly groups: readonly (Group & { readonly win: number })[];
 }
 
 const DEALS = 8000;
@@ -165,24 +155,6 @@ function share(hand: Hand, me: number, d: Deal): number {
   return s[me] === best ? 1 / s.filter((x) => x === best).length : 0;
 }
 
-/** Counted from the same deals as the chance itself, so that the parts add up to it. */
-function versus(hand: Hand, me: number, all: readonly Deal[]): Versus[] {
-  const { names, place } = kindsOf(hand.board);
-  return hand.folded.flatMap((out, seat) => {
-    if (out || seat === me) return [];
-    const [seen, won] = [names.map(() => 0), names.map(() => 0)];
-    for (const d of all) {
-      const [a, b] = [d.cards[seat * 2] as Card, d.cards[seat * 2 + 1] as Card];
-      const [mine, theirs] = [river(d).score[comboOf(d.cards[me * 2] as Card, d.cards[me * 2 + 1] as Card)] as number, river(d).score[comboOf(a, b)] as number];
-      const k = place(a, b);
-      seen[k] = (seen[k] as number) + 1;
-      won[k] = (won[k] as number) + (mine > theirs ? 1 : mine === theirs ? 0.5 : 0);
-    }
-    const groups = names.map((name, k) => ({ name, share: (seen[k] as number) / all.length, win: seen[k] ? (won[k] as number) / (seen[k] as number) : 0 }));
-    return [{ seat, win: groups.reduce((sum, g) => sum + g.share * g.win, 0), groups }];
-  });
-}
-
 export interface Question {
   readonly start: Start;
   readonly actions: readonly Action[];
@@ -258,13 +230,6 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
   // A size of the reader's own is weighed, never recommended.
   const usual = new Set(choices(hand));
   const best = recommend(options.filter((o) => usual.has(o.action)), hand, chance);
-  // Someone who hasn't acted could have anything, which isn't worth saying.
-  const spoken = new Set<number>();
-  const past = new Hand(start);
-  for (const a of actions) {
-    spoken.add(past.toAct);
-    past.act(a);
-  }
   return {
     options,
     best,
@@ -275,8 +240,6 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
     already: hand.bets[me] as number,
     players: hand.live,
     loose: foldsAtATable(hand),
-    reads: reads.flatMap((r, seat) => (r && spoken.has(seat) ? [{ seat, groups: groupsOf(r, hand.board) }] : [])),
-    versus: versus(hand, me, all),
   };
 }
 

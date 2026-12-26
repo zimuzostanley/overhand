@@ -1,4 +1,5 @@
 // The table: who sits where, what they've put in, and the cards.
+import type { Card } from '../core/cards.ts';
 import { bestFive } from '../core/evaluate.ts';
 import { chips } from '../core/explain.ts';
 import { CALL, FOLD, Hand, OVER, PREFLOP } from '../core/hand.ts';
@@ -42,6 +43,8 @@ export interface FeltView {
   readonly paid?: number;
   /** Everyone's all in and the rest is still being dealt: how many cards are out so far. */
   readonly dealt?: number | undefined;
+  /** The cards that make your hand, outlined. */
+  readonly made?: readonly Card[] | undefined;
   /** What a lesson is talking about, outlined. */
   readonly point?: Point | undefined;
 }
@@ -49,7 +52,7 @@ export interface FeltView {
 /** Clockwise from your left. Up to three sit across the top; five wrap round the sides. */
 const place = (seat: number, others: number): string => (others < 4 ? `top${seat}` : (['left', 'top1', 'top2', 'top3', 'right'][seat - 1] as string));
 
-export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, point }: FeltView, tap?: (seat: number) => void): HTMLElement {
+export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, made, point }: FeltView, tap?: (seat: number) => void): HTMLElement {
   const hand = handAt(round);
   const say = statuses(round);
   const waiting = dealt !== undefined;
@@ -66,7 +69,7 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, point 
     const out = hand.folded[i] as boolean;
     const open = you || reveal || (shown && !out);
     const lit = best && !out ? (winners.has(i) ? best : []) : undefined;
-    const cards = !open ? (out ? null : h('span', { class: 'cards' }, cardBack(), cardBack())) : cardRow(hand.hole(i), lit);
+    const cards = !open ? (out ? null : h('span', { class: 'cards' }, cardBack(), cardBack())) : cardRow(hand.hole(i), lit, 0, you ? made : undefined);
     const name = you ? 'You' : playerAt(round, i).name;
     const status = winners.has(i) ? `Wins ${wonBy(hand, i)}` : say[i];
     const text = h('span', { class: 'seat-text' }, h('span', { class: 'seat-name' }, name, i === hand.button ? h('i', { class: pointed('dealer') ? 'dealer point' : 'dealer', title: 'Dealer', 'aria-label': 'Dealer' }, 'D') : null), h('span', { class: 'seat-chips' }, you || hand.size === 2 ? chips(final[i] as number) : String(final[i])), h('span', { class: 'seat-say' }, status || '\u00a0'));
@@ -90,7 +93,7 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, point 
     'div',
     { class: 'shared' },
     h('div', { class: 'middle-name' }, middle),
-    h('div', { class: pointed('middle') ? 'middle point' : 'middle', role: 'group', 'aria-label': hand.street === PREFLOP ? 'No cards in the middle yet' : 'In the middle' }, [...cardRow(board, hand.street === OVER && best ? best : undefined, fresh).childNodes], Array.from({ length: 5 - board.length }, cardSpace)),
+    h('div', { class: pointed('middle') ? 'middle point' : 'middle', role: 'group', 'aria-label': hand.street === PREFLOP ? 'No cards in the middle yet' : 'In the middle' }, [...cardRow(board, hand.street === OVER && best ? best : undefined, fresh, made).childNodes], Array.from({ length: 5 - board.length }, cardSpace)),
   );
 
   // Chips down the left, each beside the cards they go with: theirs, the pot, yours.

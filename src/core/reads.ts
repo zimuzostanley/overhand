@@ -64,7 +64,7 @@ export interface Group {
 type Place = (a: Card, b: Card) => number;
 
 /** Kinds of holding anyone can picture, and which of them two cards are. */
-export function kindsOf(board: readonly Card[]): { readonly names: readonly string[]; readonly place: Place } {
+function kindsOf(board: readonly Card[]): { readonly names: readonly string[]; readonly place: Place } {
   if (!board.length) {
     return {
       names: ['Pair of tens or higher', 'Smaller pair', 'Two high cards', 'An ace and a small card', 'Something else'],
