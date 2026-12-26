@@ -9,9 +9,6 @@ export const percent = (x: number): string => {
 };
 export const chips = (n: number): string => `${n} ${n === 1 ? 'chip' : 'chips'}`;
 
-/** A capital at the start of each sentence, for when it's "your friend" that starts one. */
-export const sentences = (text: string): string => text.replace(/(^|[.!?] )([a-z])/g, (_, gap: string, first: string) => gap + first.toUpperCase());
-
 /** A button's words: Fold, Check, Call 6, Bet 20, Raise to 40. */
 export function actionLabel(hand: Hand, action: Action): string {
   if (action === FOLD) return 'Fold';
@@ -23,7 +20,7 @@ export function actionLabel(hand: Hand, action: Action): string {
 /** The same, once done: "Kit raises to 8", or "You raise to 8". */
 export function actionDone(hand: Hand, action: Action, name?: string): string {
   const s = name ? 's' : '';
-  const who = sentences(name ?? 'You');
+  const who = name ?? 'You';
   if (action === FOLD) return `${who} fold${s}`;
   if (action === CALL) return hand.toCall ? `${who} call${s} ${hand.toCall}` : `${who} check${s}`;
   const all = action === hand.everything ? ', all in' : '';
@@ -53,7 +50,7 @@ export function choices(hand: Hand, name?: string): readonly Meaning[] {
           : `If ${name} checks too, ${next}. If ${name} bets, you choose again.`
         : `If anyone after you ${after.high ? 'raises' : 'bets'}, you choose again.`;
   const pay = !toCall ? 'Pay nothing and stay in.' : toCall === hand.stacks[me] ? `Put in your last ${toCall} and stay in.` : `Pay ${toCall} and stay in.`;
-  const them = name ? `${sentences(name)} must pay the same or fold. If ${name} folds, you win the pot.` : 'Everyone else must pay the same or fold. If they all fold, you win the pot.';
+  const them = name ? `${name} must pay the same or fold. If ${name} folds, you win the pot.` : 'Everyone else must pay the same or fold. If they all fold, you win the pot.';
   const list: Meaning[] = [];
   if (toCall) list.push(['Fold', 'Give up this hand.', paid ? `You lose the ${paid} you’ve put in.` : 'You’ve put nothing in, so it costs nothing.']);
   list.push([actionLabel(hand, CALL), pay, then]);
@@ -138,9 +135,7 @@ export function against(j: Judgement): string {
 }
 
 /** Why the best choice is best, in a breath or two. `taken` is what was chosen instead. */
-export const because = (hand: Hand, j: Judgement, rival?: string, taken?: Action): string => sentences(reason(hand, j, rival, taken));
-
-function reason(hand: Hand, j: Judgement, rival?: string, taken?: Action): string {
+export function because(hand: Hand, j: Judgement, rival?: string, taken?: Action): string {
   const best = taken === undefined ? (j.options.find((o) => o.action === j.best) as Option) : verdict(j, taken).best;
   const early = hand.street === PREFLOP;
   const duel = j.players === 2;

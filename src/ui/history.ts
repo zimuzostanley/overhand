@@ -15,6 +15,10 @@ export interface Round {
   readonly players: readonly (PlayerId | 'friend')[];
   readonly start: Start;
   readonly actions: readonly Action[];
+  /** What friends are called, by seat. */
+  readonly names?: readonly string[];
+  /** You aren't in it, and seat 0 is someone else's. */
+  readonly watching?: true;
 }
 export interface Played extends Round {
   readonly at: number;
@@ -25,9 +29,12 @@ export interface Played extends Round {
 
 export const YOU = 0;
 export const playerAt = (r: Round, seat: number): Player => {
-  const id = r.players[seat - 1] as PlayerId | 'friend';
-  return id === 'friend' ? FRIEND : PLAYERS[id];
+  const id = r.players[seat - 1] ?? 'friend';
+  return id === 'friend' ? { ...FRIEND, name: r.names?.[seat] ?? FRIEND.name } : PLAYERS[id];
 };
+export const isYou = (r: Round, seat: number): boolean => seat === YOU && !r.watching;
+/** "You", or their name. */
+export const nameAt = (r: Round, seat: number): string => (isYou(r, seat) ? 'You' : playerAt(r, seat).name);
 /** Whether you may see a seat's cards. A friend's stay their own unless they're shown. */
 export const known = (hand: Hand, seat: number): boolean => hand.hole(seat)[0] !== HIDDEN;
 export const handAt = (r: Round, count = r.actions.length): Hand => replay(r.start, r.actions.slice(0, count));

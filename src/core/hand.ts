@@ -11,7 +11,7 @@ export const DUEL = 40;
 /** Hands before the blinds double in a match, so that it can't go on for ever. */
 const DOUBLING = 10;
 /** The big blind in the nth hand of a match. */
-export const blindAt = (count: number): number => BIG_BLIND * 2 ** Math.floor((count - 1) / DOUBLING);
+export const blindAt = (count: number, every = DOUBLING): number => BIG_BLIND * 2 ** Math.floor((count - 1) / every);
 
 /** An action is a number: FOLD, CALL (a check when it's free), or the total to raise to. */
 export type Action = number;

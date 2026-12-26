@@ -3,7 +3,6 @@ import { parse } from '../core/cards.ts';
 import { PLAYERS, type PlayerId } from '../core/players.ts';
 import { batch, h, signal, type Child } from './dom.ts';
 import { handAt, YOU } from './history.ts';
-import { friendLine } from './friend.ts';
 import { icon } from './icons.ts';
 import { RIVALS } from './play.ts';
 import { change, settings, type Match, type Seats, type Settings, type Theme } from './settings.ts';
@@ -38,7 +37,7 @@ function rival(id: PlayerId): Child {
 }
 
 /** A game with someone you know. */
-const withFriend = (): Child => row('#friend', 'Play a friend', () => friendLine(settings().friend));
+const withFriend = (): Child => row('#friend', 'Play with friends', () => settings().friend?.line ?? '2 to 6 of you, each on your own phone');
 
 export function todayScreen(): Child {
   const { matches, session, seats } = settings();

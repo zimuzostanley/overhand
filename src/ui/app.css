@@ -60,11 +60,16 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s5) var(--s6); }
 .group { display: flex; flex-direction: column; gap: var(--s4); }
 
-/* Asking a friend to play */
+/* Asking friends to play */
+.name { width: 100%; height: var(--control); padding: 0 var(--s3); border: 1px solid var(--text-2); border-radius: var(--radius); background: var(--bg); color: var(--text); font: var(--body); }
+.guests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s4); margin: 0; padding: 0; list-style: none; }
+.guests li { padding: var(--s1) 0; font-weight: 600; }
+.guests .muted { font-weight: 400; }
 .invite { display: grid; gap: var(--s4); }
-.qr { display: block; width: min(100%, 240px, 40vh); min-width: 160px; margin: 0 auto; border-radius: var(--radius); background: #fff; fill: #111; shape-rendering: crispEdges; }
+.qr { display: block; width: min(100%, 240px, 32vh); min-width: 160px; margin: 0 auto; border-radius: var(--radius); background: #fff; fill: #111; shape-rendering: crispEdges; }
 .link-text { overflow-wrap: anywhere; user-select: all; }
 @media (min-width: 640px) {
+  .invite .qr { width: 240px; }
   .invite { grid-template-columns: 240px minmax(0, 360px); gap: var(--s5); align-items: center; }
 }
 
@@ -149,14 +154,17 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .seats2 > .seat:not(.you) { width: 156px; }
 .seats3 .felt-top { grid-template-areas: 'top1 pot top2'; }
 .seats4 .felt-top { grid-template-areas: 'top1 top2 top3' 'pot pot pot'; }
+.seats5 .felt-top { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); grid-template-areas: 'top2 . top3' 'top1 pot top4'; }
 .seats6 .felt-top { grid-template-areas: 'top1 top2 top3' 'left pot right'; }
 .pot { grid-area: pot; display: grid; justify-items: center; font: var(--small); }
 .pot-text { line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .seats2 .pile { width: 56px; }
 .pile { display: block; max-width: 100%; height: auto; overflow: visible; fill: var(--chip); stroke: var(--chip-edge); stroke-width: 0.7; }
 .seat { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); min-width: 0; min-height: 66px; padding: 5px var(--s2); border: 0; border-radius: var(--radius); background: var(--seat); color: var(--text); text-align: left; }
-.seat-text { min-width: 0; display: grid; font: 400 14px/18px var(--font); white-space: nowrap; }
-.seat-name { display: flex; align-items: center; gap: var(--s1); font-weight: 700; }
+.seat-text { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); font: 400 14px/18px var(--font); white-space: nowrap; }
+.seat-name > span { overflow: hidden; text-overflow: ellipsis; }
+.seat-name > i { flex: none; }
+.seat-name { min-width: 0; display: flex; align-items: center; gap: var(--s1); font-weight: 700; }
 .seat-chips { font-variant-numeric: tabular-nums; }
 .seat-say { overflow: visible; color: var(--text-2); font-size: 13px; }
 .seat .cards { position: absolute; top: 6px; right: 6px; gap: 2px; }
@@ -164,6 +172,14 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .seat .card.back { --w: 15px; }
 .seats2 .seat:not(.you) .cards { top: 50%; transform: translateY(-50%); }
 .seats2 .seat:not(.you) .card { --w: 28px; }
+/* Where three sit side by side there isn't room for a name and cards on one line. */
+@container (max-width: 520px) {
+  .felt-top .seat .cards { top: 22px; }
+  .felt-top .seat .card:not(.back) { --w: 18px; }
+}
+@container (max-width: 340px) {
+  .felt-top .seat .card:not(.back) { --w: 16px; }
+}
 .dealer { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-edge); color: var(--card-black); font: 700 11px/1 var(--font); }
 .seat.out:not(.you) { background: color-mix(in srgb, var(--seat) 62%, var(--felt)); }
 .seat.out:not(.you) .cards { opacity: 0.55; }

@@ -1,10 +1,10 @@
 // The line to a friend's game. It comes back by itself after a lost signal, a
 // locked phone or a reload, and always starts from the whole game as it stands.
-import { ELSEWHERE, type Answer, type Ask } from '../core/room.ts';
+import { ELSEWHERE, OUTDATED, SPEAKS, type Answer, type Ask } from '../core/room.ts';
 import { batch, onCleanup, signal } from './dom.ts';
 
 /** What stands between you and the game, if anything. */
-export type Line = 'opening' | 'open' | 'lost' | 'full' | 'elsewhere';
+export type Line = 'opening' | 'open' | 'lost' | 'full' | 'elsewhere' | 'outdated';
 
 const SERVER = location.hostname === 'localhost' ? 'localhost:8788' : 'overhand-rooms.overboard.workers.dev';
 const secure = location.hostname === 'localhost' ? '' : 's';
@@ -37,6 +37,8 @@ export function connect(room: string, hello: () => Ask): Connection {
   let closed = false;
   let beats = 0;
 
+  /** Nothing to come back for until someone taps. */
+  const parted = () => line.peek() === 'elsewhere' || line.peek() === 'outdated';
   const drop = () => {
     clearInterval(beat);
     clearTimeout(silence);
@@ -66,20 +68,20 @@ export function connect(room: string, hello: () => Ask): Connection {
   function again(): void {
     drop();
     clearTimeout(retry);
-    if (closed || line.peek() === 'elsewhere') return;
+    if (closed || parted()) return;
     if (line.peek() !== 'full') line.set(answer.peek() ? 'lost' : 'opening');
     if (document.visibilityState === 'hidden' && phone) return;
     retry = window.setTimeout(open, RETRIES[Math.min(tries, RETRIES.length - 1)]);
     if (++tries === 4) {
       void why().then((full) => {
-        if (closed || line.peek() === 'open' || line.peek() === 'elsewhere') return;
+        if (closed || line.peek() === 'open' || parted()) return;
         line.set(full ? 'full' : 'lost');
       });
     }
   }
   function open(): void {
     drop();
-    const mine = new WebSocket(`ws${secure}://${SERVER}/room/${room}`);
+    const mine = new WebSocket(`ws${secure}://${SERVER}/room/${room}?v=${SPEAKS}`);
     ws = mine;
     silence = window.setTimeout(again, PONG * 2);
     mine.onopen = () => mine.send(JSON.stringify(hello()));
@@ -98,6 +100,7 @@ export function connect(room: string, hello: () => Ask): Connection {
     mine.onclose = (e) => {
       if (ws !== mine) return;
       if (e.code === ELSEWHERE) line.set('elsewhere');
+      if (e.code === OUTDATED) line.set('outdated');
       again();
     };
   }
@@ -111,7 +114,7 @@ export function connect(room: string, hello: () => Ask): Connection {
   };
   /** Something changed, so don't sit out the wait. */
   const back = () => {
-    if (line.peek() === 'elsewhere') return;
+    if (parted()) return;
     if (ws?.readyState === WebSocket.OPEN) return ping();
     tries = 0;
     open();

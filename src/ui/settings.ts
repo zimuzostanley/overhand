@@ -32,8 +32,10 @@ export interface Friendly {
   readonly room: string;
   /** The server hasn't confirmed it yet. */
   readonly making?: true;
-  readonly count?: number;
-  readonly chips?: number;
+  /** How many are meant to play. */
+  readonly size: number;
+  /** One line about it, for the home screen. */
+  readonly line: string;
 }
 
 export interface Settings {
@@ -49,11 +51,13 @@ export interface Settings {
   /** The big table. */
   readonly session: Session | undefined;
   readonly friend: Friendly | undefined;
+  /** What your friends see on your seat. */
+  readonly name: string | undefined;
   /** Says which seat is yours in a friend's game. */
   readonly key: string | undefined;
 }
 
-const DEFAULTS: Settings = { theme: 'auto', seats: '6', coach: 'on', lessons: {}, told: [], matches: {}, session: undefined, friend: undefined, key: undefined };
+const DEFAULTS: Settings = { theme: 'auto', seats: '6', coach: 'on', lessons: {}, told: [], matches: {}, session: undefined, friend: undefined, name: undefined, key: undefined };
 
 export const settings = signal<Settings>(DEFAULTS);
 
@@ -61,7 +65,9 @@ export async function loadSettings(): Promise<void> {
   const saved = (await all('settings')).find((s) => s.id === 'settings')?.value as Partial<Settings> | undefined;
   if (!saved || typeof saved !== 'object') return;
   const seats = saved.seats === '4' ? '4' : '6';
-  settings.set({ ...DEFAULTS, ...saved, seats });
+  // The first friend games were kept without these.
+  const friend = saved.friend && { ...saved.friend, size: saved.friend.size ?? 2, line: saved.friend.line ?? 'Carry on' };
+  settings.set({ ...DEFAULTS, ...saved, seats, friend });
 }
 
 export function change(patch: Partial<Settings>): void {

@@ -19,8 +19,6 @@ export interface Style {
 
 export interface Player {
   readonly name: string;
-  /** What's on their seat, when that isn't their name. */
-  readonly seat?: string;
   /** What they do. What to do about it is for the reader to find. */
   readonly about: string;
   /** What beating them teaches. */
@@ -43,7 +41,7 @@ export type PlayerId = keyof typeof PLAYERS;
 export const STEADY: Style = { loose: 0.26, bold: 0.7, bluff: 0.12, sticky: 0 };
 
 /** Someone real, on their own phone. Nothing's known about how they play. */
-export const FRIEND: Player = { name: 'your friend', seat: 'Friend', about: '', learned: '', style: STEADY, chips: DUEL };
+export const FRIEND: Player = { name: 'Friend', about: '', learned: '', style: STEADY, chips: DUEL };
 
 /** What the player to act can see, apart from their cards. */
 export interface Spot {

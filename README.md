@@ -32,7 +32,9 @@ So its advice is about these players, not a perfect opponent. The chances and pr
 
 ## Playing a friend
 
-Two people, each on their own phone. `src/core/room.ts` holds the rules of a room and what each player may see. `server/worker.ts` runs it on Cloudflare, with one Durable Object for each pair: it shuffles, checks every move and never sends a card its player shouldn't see. It sleeps between moves and forgets a game a day after the last one. A seat belongs to a random key kept on the player's device, and the server only stores a fingerprint of it. `src/ui/net.ts` is the connection and `src/ui/friend.ts` the screens.
+Two to six people, each on their own phone. `src/core/room.ts` holds the rules of a room and what each player may see. `server/worker.ts` runs it on Cloudflare, with one Durable Object for each table: it shuffles, checks every move and never sends a card its player shouldn't see. It sleeps between moves and forgets a game a day after the last one. A seat belongs to a random key kept on the player's device, and the server only stores a fingerprint of it, beside the name they gave. With two, the game waits for whoever's away. With more, they're skipped after 30 seconds until they're back. `src/ui/net.ts` is the connection and `src/ui/friend.ts` the screens.
+
+When what's sent changes shape, raise `SPEAKS`: pages left open from before are asked to load again.
 
 Run it here with `npm run dev:server` beside `npm run dev`. Publish it with `npm run deploy:server`, before the site when both change.
 

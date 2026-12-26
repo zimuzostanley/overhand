@@ -29,7 +29,7 @@ function route(hash: string): Route {
     case 'match':
       return Object.hasOwn(PLAYERS, id) ? { tab: 'today', focus: true, title: PLAYERS[id as PlayerId].name, screen: () => playScreen(id as PlayerId) } : route('#today');
     case 'friend':
-      return { tab: 'today', focus: true, title: 'Play a friend', screen: () => friendScreen(id) };
+      return { tab: 'today', focus: true, title: 'Play with friends', screen: () => friendScreen(id) };
     case 'hands':
       return { tab: 'hands', title: 'Hands', screen: handsScreen };
     case 'hand':
