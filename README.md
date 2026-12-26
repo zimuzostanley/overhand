@@ -30,6 +30,12 @@ node scripts/look.ts URL  # pictures of every screen, in .look/
 
 So its advice is about these players, not a perfect opponent. The chances and prices the lessons quote are worked out again in `tests/lessons.test.ts`.
 
+## Playing a friend
+
+Two people, each on their own phone. `src/core/room.ts` holds the rules of a room and what each player may see. `server/worker.ts` runs it on Cloudflare, with one Durable Object for each pair: it shuffles, checks every move and never sends a card its player shouldn't see. It sleeps between moves and forgets a game a day after the last one. A seat belongs to a random key kept on the player's device, and the server only stores a fingerprint of it. `src/ui/net.ts` is the connection and `src/ui/friend.ts` the screens.
+
+Run it here with `npm run dev:server` beside `npm run dev`. Publish it with `npm run deploy:server`, before the site when both change.
+
 ## Putting it online
 
 It's a folder of static files, so any web host will do.

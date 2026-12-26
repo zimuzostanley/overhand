@@ -10,5 +10,8 @@ export default defineConfig({
     { name: 'phone', use: { viewport: { width: 390, height: 664 }, hasTouch: true, colorScheme: 'light' } },
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' } },
   ],
-  webServer: { command: 'npx vite build && npx vite preview --port 4183 --strictPort', url: 'http://localhost:4183', reuseExistingServer: false },
+  webServer: [
+    { command: 'npm run dev:server', url: 'http://localhost:8788', reuseExistingServer: true, ignoreHTTPSErrors: true },
+    { command: 'npx vite build && npx vite preview --port 4183 --strictPort', url: 'http://localhost:4183', reuseExistingServer: false },
+  ],
 });

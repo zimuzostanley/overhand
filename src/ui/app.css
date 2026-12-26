@@ -60,6 +60,14 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s5) var(--s6); }
 .group { display: flex; flex-direction: column; gap: var(--s4); }
 
+/* Asking a friend to play */
+.invite { display: grid; gap: var(--s4); }
+.qr { display: block; width: min(100%, 240px, 40vh); min-width: 160px; margin: 0 auto; border-radius: var(--radius); background: #fff; fill: #111; shape-rendering: crispEdges; }
+.link-text { overflow-wrap: anywhere; user-select: all; }
+@media (min-width: 640px) {
+  .invite { grid-template-columns: 240px minmax(0, 360px); gap: var(--s5); align-items: center; }
+}
+
 /*
  * A table with something to do beside it. On a phone it all scrolls together,
  * and only what you can do next stays in reach.

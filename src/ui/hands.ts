@@ -6,7 +6,7 @@ import { stayAwake } from './awake.ts';
 import { cardRow } from './cards.ts';
 import { computed, h, onCleanup, signal, untracked, type Child } from './dom.ts';
 import { felt } from './felt.ts';
-import { cardsOf, handAt, hands, keep, mistakesIn, playerAt, titleOf, worthListing, YOU, type Played } from './history.ts';
+import { cardsOf, handAt, hands, keep, known, mistakesIn, playerAt, titleOf, worthListing, YOU, type Played } from './history.ts';
 import { odds } from './insight.ts';
 import { LESSONS } from '../core/lessons.ts';
 import { details, holding, outcome, priceLine } from './table.ts';
@@ -109,7 +109,7 @@ export function reviewScreen(id: string): Child {
       () => felt({ round: { ...p, actions: p.actions.slice(0, at()) }, reveal: reveal() }),
       h('div', { class: 'place' }, iconButton('back', 'One step back', () => to(at.peek() - 1)), h('div', { class: 'place-mid progress' }, h('i', { style: () => `--done:${(at() / end) * 100}%` })), iconButton('forward', 'One step on', () => to(at.peek() + 1))),
     ),
-    h('div', { class: 'study-side' }, panel, () => (hidden() ? null : h('div', { class: 'actions' }, quiet('hands', reveal() ? 'Hide their cards' : 'Show their cards', () => reveal.set(!reveal.peek()))))),
-    h('div', { class: 'study-bar' }, () => (hidden() ? null : upcoming() ? primary('Next mistake', () => to(upcoming()?.at ?? end)) : primary('Play on', () => { location.hash = p.players.length === 1 ? `#match-${p.players[0]}` : '#table'; }))),
+    h('div', { class: 'study-side' }, panel, () => (hidden() || !known(handAt(p), 1) ? null : h('div', { class: 'actions' }, quiet('hands', reveal() ? 'Hide their cards' : 'Show their cards', () => reveal.set(!reveal.peek()))))),
+    h('div', { class: 'study-bar' }, () => (hidden() ? null : upcoming() ? primary('Next mistake', () => to(upcoming()?.at ?? end)) : primary('Play on', () => { location.hash = p.players[0] === 'friend' ? '#friend' : p.players.length === 1 ? `#match-${p.players[0]}` : '#table'; }))),
   );
 }

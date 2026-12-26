@@ -1,7 +1,7 @@
 // What the table says and the buttons under it, whoever you're playing.
 import { comboOf, rankName, rankOf, suitOf, type Card } from '../core/cards.ts';
 import { describe, describeTwo, everyones, kicker, kindOf, score } from '../core/evaluate.ts';
-import { actionDone, actionLabel, amounts, chips, wins } from '../core/explain.ts';
+import { actionDone, actionLabel, amounts, chips, sentences, wins } from '../core/explain.ts';
 import { CALL, FOLD, Hand, type Action } from '../core/hand.ts';
 import { equity, foldsAtATable, type Judgement } from '../core/judge.ts';
 import { coming } from '../core/outs.ts';
@@ -72,8 +72,8 @@ export function outcome(r: Round): string {
   const w = main[0] as number;
   const name = (i: number) => (i === YOU ? 'You' : playerAt(r, i).name);
   const withWhat = scores ? ` with ${describe(scores[w] as number)}` : hand.size > 2 ? '. Everyone else folded' : `. ${hand.folded[YOU] ? 'You' : name(1)} folded`;
-  if (main.length > 1) return `${main.map(name).join(' and ')} share the pot${withWhat}`;
-  return `${name(w)} ${w === YOU ? 'win' : 'wins'} ${wonBy(hand, w)}${withWhat}`;
+  if (main.length > 1) return sentences(`${main.map(name).join(' and ')} share the pot${withWhat}`);
+  return sentences(`${name(w)} ${w === YOU ? 'win' : 'wins'} ${wonBy(hand, w)}${withWhat}`);
 }
 
 /** What the losers held, which side card settled it, and any side pot. */
@@ -91,12 +91,12 @@ export function details(r: Round): string[] {
     return [by ? `${name(i)} had the same, but ${main?.winners[0] === YOU ? 'your' : `${name(main?.winners[0] as number)}’s`} ${by} wins.` : `${name(i)} had ${kindOf(s) ? describe(s) : `nothing, just ${describe(s)}`}.`];
   });
   for (const p of side) out.push(`${p.winners.map(name).join(' and ')} also won ${p.amount} in a side pot, from bets that players with fewer chips couldn’t match.`);
-  return out;
+  return out.map(sentences);
 }
 
 /** How much to bet, in place of the three buttons. Tapping one bets it. */
-export function sizer(hand: Hand, done: (a: Action) => void, back: () => void): Child {
-  return h('div', { class: 'acts sizer' }, iconButton('back', 'Back', back), amounts(hand).map(([name, n]) => h('button', { type: 'button', class: 'act', onclick: () => done(n) }, h('b', null, name), h('small', null, hand.high ? `to ${n}` : chips(n)))));
+export function sizer(hand: Hand, done: (a: Action) => void, back: () => void, disabled: () => boolean = () => false): Child {
+  return h('div', { class: 'acts sizer' }, iconButton('back', 'Back', back), amounts(hand).map(([name, n]) => h('button', { type: 'button', class: 'act', disabled, onclick: () => done(n) }, h('b', null, name), h('small', null, hand.high ? `to ${n}` : chips(n)))));
 }
 
 const chanceNow = (now: Hand, board: readonly Card[]): Child => {
@@ -109,7 +109,7 @@ const chanceNow = (now: Hand, board: readonly Card[]): Child => {
 export function watching(r: Round, n: number): Child {
   const now = handAt(r);
   const board = boardOf(r).slice(0, n);
-  return h('div', { class: 'stack' }, h('h2', null, 'All in. Cards up!'), now.stacks.map((_, i) => (now.folded[i] ? null : h('p', null, `${i === YOU ? 'You have' : `${playerAt(r, i).name} has`} ${holding(now, i, board)}.`))), now.folded[YOU] ? null : chanceNow(now, board));
+  return h('div', { class: 'stack' }, h('h2', null, 'All in. Cards up!'), now.stacks.map((_, i) => (now.folded[i] ? null : h('p', null, sentences(`${i === YOU ? 'You have' : `${playerAt(r, i).name} has`} ${holding(now, i, board)}.`)))), now.folded[YOU] ? null : chanceNow(now, board));
 }
 
 /** What beats what, with your row marked. */
@@ -176,4 +176,22 @@ export function buttonBar(buttons: () => Child, changes: () => void): HTMLElemen
     if (keyed) requestAnimationFrame(() => { if (document.activeElement === document.body) bar.focus({ preventScroll: true }); });
   });
   return bar;
+}
+
+/** Between cards when everyone is all in, and nothing's left but to watch. */
+const SUSPENSE = 1300;
+
+/** Everyone's all in: one card at a time, with the hands face up. Gives back a way to stop. */
+export function runOut(dealt: Signal<number | undefined>): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  const again = () => {
+    timer = setTimeout(() => {
+      const n = dealt.peek();
+      if (n === undefined) return;
+      dealt.set(n === 0 ? 3 : n < 5 ? n + 1 : undefined);
+      if (n < 5) again();
+    }, SUSPENSE);
+  };
+  again();
+  return () => clearTimeout(timer);
 }

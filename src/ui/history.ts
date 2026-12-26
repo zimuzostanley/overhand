@@ -4,14 +4,15 @@ import { describeTwo, kindOf } from '../core/evaluate.ts';
 import { FLOP, OVER, PREFLOP, replay, TURN, type Action, type Hand, type Start } from '../core/hand.ts';
 import { habitOf, type Habit } from '../core/explain.ts';
 import { verdict, type Judgement } from '../core/judge.ts';
-import { PLAYERS, type PlayerId, type Player } from '../core/players.ts';
+import { FRIEND, PLAYERS, type PlayerId, type Player } from '../core/players.ts';
+import { HIDDEN } from '../core/room.ts';
 import { signal } from './dom.ts';
 import { all, hear, put, tell } from './store.ts';
 
 /** A hand as it was dealt and played. You are seat 0; players[0] is seat 1. */
 export interface Round {
   readonly id: string;
-  readonly players: readonly PlayerId[];
+  readonly players: readonly (PlayerId | 'friend')[];
   readonly start: Start;
   readonly actions: readonly Action[];
 }
@@ -23,7 +24,12 @@ export interface Played extends Round {
 }
 
 export const YOU = 0;
-export const playerAt = (r: Round, seat: number): Player => PLAYERS[r.players[seat - 1] as PlayerId];
+export const playerAt = (r: Round, seat: number): Player => {
+  const id = r.players[seat - 1] as PlayerId | 'friend';
+  return id === 'friend' ? FRIEND : PLAYERS[id];
+};
+/** Whether you may see a seat's cards. A friend's stay their own unless they're shown. */
+export const known = (hand: Hand, seat: number): boolean => hand.hole(seat)[0] !== HIDDEN;
 export const handAt = (r: Round, count = r.actions.length): Hand => replay(r.start, r.actions.slice(0, count));
 
 export const hands = signal<readonly Played[]>([]);

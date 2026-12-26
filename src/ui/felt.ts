@@ -7,7 +7,7 @@ import type { Point } from '../core/lessons.ts';
 import { cardBack, cardRow, cardSpace } from './cards.ts';
 import { pile } from './chips.ts';
 import { h, type Child } from './dom.ts';
-import { boardOf, handAt, playerAt, YOU, type Round } from './history.ts';
+import { boardOf, handAt, known, playerAt, YOU, type Round } from './history.ts';
 
 /** What each seat last did on this street. */
 function statuses(r: Round): string[] {
@@ -45,6 +45,8 @@ export interface FeltView {
   readonly dealt?: number | undefined;
   /** The cards that make your hand, outlined. */
   readonly made?: readonly Card[] | undefined;
+  /** The other player isn't connected. */
+  readonly away?: boolean | undefined;
   /** What a lesson is talking about, outlined. */
   readonly point?: Point | undefined;
 }
@@ -52,7 +54,7 @@ export interface FeltView {
 /** Clockwise from your left. Up to three sit across the top; five wrap round the sides. */
 const place = (seat: number, others: number): string => (others < 4 ? `top${seat}` : (['left', 'top1', 'top2', 'top3', 'right'][seat - 1] as string));
 
-export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, made, point }: FeltView, tap?: (seat: number) => void): HTMLElement {
+export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, made, away, point }: FeltView, tap?: (seat: number) => void): HTMLElement {
   const hand = handAt(round);
   const say = statuses(round);
   const waiting = dealt !== undefined;
@@ -67,11 +69,12 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, made, 
   const seat = (i: number): Child => {
     const you = i === YOU;
     const out = hand.folded[i] as boolean;
-    const open = you || reveal || (shown && !out);
+    const open = you || ((reveal || (shown && !out)) && known(hand, i));
     const lit = best && !out ? (winners.has(i) ? best : []) : undefined;
     const cards = !open ? (out ? null : h('span', { class: 'cards' }, cardBack(), cardBack())) : cardRow(hand.hole(i), lit, 0, you ? made : undefined);
-    const name = you ? 'You' : playerAt(round, i).name;
-    const status = winners.has(i) ? `Wins ${wonBy(hand, i)}` : say[i];
+    const player = you ? undefined : playerAt(round, i);
+    const name = player ? (player.seat ?? player.name) : 'You';
+    const status = winners.has(i) ? `Wins ${wonBy(hand, i)}` : away && !you ? 'Away' : say[i];
     const text = h('span', { class: 'seat-text' }, h('span', { class: 'seat-name' }, name, i === hand.button ? h('i', { class: pointed('dealer') ? 'dealer point' : 'dealer', title: 'Dealer', 'aria-label': 'Dealer' }, 'D') : null), h('span', { class: 'seat-chips' }, you || hand.size === 2 ? chips(final[i] as number) : String(final[i])), h('span', { class: 'seat-say' }, status || '\u00a0'));
     const cls = ['seat', you ? 'you' : '', out ? 'out' : '', !point && hand.toAct === i ? 'acting' : '', !point && winners.has(i) ? 'won' : '', pointed(i) ? 'point' : ''].filter(Boolean).join(' ');
     const style = you || hand.size === 2 ? undefined : `grid-area:${place(i, hand.size - 1)}`;
@@ -99,4 +102,22 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, made, 
   // Chips down the left, each beside the cards they go with: theirs, the pot, yours.
   if (duel) return h('div', { class: 'felt seats2' }, heap(final[1] as number), seat(1), thePot, shared, heap(final[YOU] as number), seat(YOU));
   return h('div', { class: `felt seats${hand.size}` }, h('div', { class: 'felt-top' }, hand.stacks.map((_, i) => (i === YOU ? null : seat(i))), thePot), shared, seat(YOU));
+}
+
+/** Remembers what was on the table, so that new cards and chips can arrive. */
+export function arrivals(): { since(r: Round, dealt?: number): { readonly fresh: number; readonly paid: number }; clear(): void } {
+  let cards = 0;
+  let chips = 0;
+  return {
+    since(r, dealt) {
+      const count = dealt ?? boardOf(r).length;
+      const { pot } = handAt(r);
+      const out = { fresh: Math.max(0, count - cards), paid: Math.max(0, pot - chips) };
+      [cards, chips] = [count, pot];
+      return out;
+    },
+    clear() {
+      cards = chips = 0;
+    },
+  };
 }

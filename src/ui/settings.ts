@@ -27,6 +27,15 @@ export interface Match {
   readonly session?: Session;
 }
 
+/** A game with a friend, as it stood when you last saw it. */
+export interface Friendly {
+  readonly room: string;
+  /** The server hasn't confirmed it yet. */
+  readonly making?: true;
+  readonly count?: number;
+  readonly chips?: number;
+}
+
 export interface Settings {
   readonly theme: Theme;
   readonly seats: Seats;
@@ -39,9 +48,12 @@ export interface Settings {
   readonly matches: Readonly<Partial<Record<PlayerId, Match>>>;
   /** The big table. */
   readonly session: Session | undefined;
+  readonly friend: Friendly | undefined;
+  /** Says which seat is yours in a friend's game. */
+  readonly key: string | undefined;
 }
 
-const DEFAULTS: Settings = { theme: 'auto', seats: '6', coach: 'on', lessons: {}, told: [], matches: {}, session: undefined };
+const DEFAULTS: Settings = { theme: 'auto', seats: '6', coach: 'on', lessons: {}, told: [], matches: {}, session: undefined, friend: undefined, key: undefined };
 
 export const settings = signal<Settings>(DEFAULTS);
 

@@ -2,6 +2,7 @@ import '@fontsource-variable/hanken-grotesk/wght.css';
 import './app.css';
 import { effect, h, root, signal, type Child } from './dom.ts';
 import { PLAYERS, type PlayerId } from '../core/players.ts';
+import { friendScreen } from './friend.ts';
 import { handsScreen, reviewScreen } from './hands.ts';
 import { loadHands } from './history.ts';
 import { icon, type IconName } from './icons.ts';
@@ -27,6 +28,8 @@ function route(hash: string): Route {
       return { tab: 'today', focus: true, title: 'Table', screen: () => playScreen() };
     case 'match':
       return Object.hasOwn(PLAYERS, id) ? { tab: 'today', focus: true, title: PLAYERS[id as PlayerId].name, screen: () => playScreen(id as PlayerId) } : route('#today');
+    case 'friend':
+      return { tab: 'today', focus: true, title: 'Play a friend', screen: () => friendScreen(id) };
     case 'hands':
       return { tab: 'hands', title: 'Hands', screen: handsScreen };
     case 'hand':
