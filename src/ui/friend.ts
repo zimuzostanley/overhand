@@ -23,6 +23,8 @@ const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 /** Short of this, a lost connection isn't worth mentioning. */
 const BLINK = 1500;
 const LONG = 10_000;
+/** A glance at another app isn't leaving. */
+const GLANCE = 10_000;
 /** With two, how long someone's away before you're offered a way out. */
 const PATIENCE = 30_000;
 
@@ -307,7 +309,7 @@ function table(room: string, link: Connection, leave: () => void): Child {
   const longLost = lasting(down, LONG);
   /** Everyone who isn't connected, by place. A string, so that it only changes when they do. */
   const absent = computed(() => (down() ? '' : seated().here.flatMap((here, p) => (here || !p ? [] : [p])).join()));
-  const settled = lasting(() => absent() !== '', BLINK);
+  const settled = lasting(() => absent() !== '', GLANCE);
   const longAway = lasting(() => absent() !== '', PATIENCE);
   const away = computed(() => (settled() ? absent() : ''));
   const gone = (place: number): boolean => away().split(',').includes(String(place));

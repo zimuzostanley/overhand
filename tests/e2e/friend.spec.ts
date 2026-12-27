@@ -136,7 +136,7 @@ test('the game waits through a reload, a lost signal and a closed app', async ({
   await expect(acts(host).first()).toBeVisible();
   // Gone, and back by the link.
   await guest.goto('about:blank');
-  await expect(host.getByText('Ann is away. The game waits for them.')).toBeVisible();
+  await expect(host.getByText('Ann is away. The game waits for them.')).toBeVisible({ timeout: 16_000 });
   await expect(host.locator('.seat:not(.you) .seat-say')).toHaveText('Away');
   // Playing on is fine meanwhile.
   await move([host], /Check/);
@@ -187,6 +187,21 @@ test('a friend comes before the computer players', async ({ browser }) => {
   await expect(row).toBeInViewport({ ratio: 1 });
   const [friend, robin] = await Promise.all([row.boundingBox(), page.locator('.today-rows .row').first().boundingBox()]);
   expect(friend!.y).toBeLessThan(robin!.y);
+});
+
+test('however quick the play, everyone keeps saying they’re here', async ({ browser }) => {
+  const { page } = await person(browser);
+  let pings = 0;
+  page.on('websocket', (ws) => ws.on('framesent', (f) => { if (f.payload === 'ping') pings++; }));
+  await page.clock.install();
+  const link = await make(page, 'Zim', 6);
+  // Something from the server every few seconds, for a minute.
+  for (const [i, name] of ['Ann', 'Bo', 'Cy', 'Di'].entries()) {
+    await sit((await person(browser)).page, link, name);
+    await expect(page.locator('.guests li').nth(i + 1)).toHaveText(name);
+    await page.clock.runFor(15_000);
+  }
+  expect(pings).toBeGreaterThanOrEqual(2);
 });
 
 test('nobody else can sit down, and one player has one seat', async ({ browser }) => {
@@ -294,7 +309,7 @@ test('with three, someone who goes away is played for until they’re back', asy
   const gone = pages[at]!;
   const rest = pages.filter((p) => p !== gone);
   await gone.goto('about:blank');
-  for (const p of rest) await expect(p.getByText(`${NAMES[at]} is away. The game goes on without them in a moment.`)).toBeVisible();
+  for (const p of rest) await expect(p.getByText(`${NAMES[at]} is away. The game goes on without them in a moment.`)).toBeVisible({ timeout: 16_000 });
   await expect.poll(async () => (await Promise.all(rest.map((p) => acts(p).count()))).some(Boolean), { timeout: 40_000 }).toBe(true);
   await move(rest, /Fold/);
   // Not so fast that it counts as a double tap.

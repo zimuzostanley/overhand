@@ -84,14 +84,16 @@ export function connect(room: string, hello: () => Ask): Connection {
     const mine = new WebSocket(`ws${secure}://${SERVER}/room/${room}?v=${SPEAKS}`);
     ws = mine;
     silence = window.setTimeout(again, PONG * 2);
-    mine.onopen = () => mine.send(JSON.stringify(hello()));
+    mine.onopen = () => {
+      mine.send(JSON.stringify(hello()));
+      // Steady, however much else is said: it's how the others know you're here.
+      beat = window.setInterval(ping, PING);
+    };
     mine.onmessage = (e: MessageEvent<string>) => {
       if (ws !== mine) return;
       clearTimeout(silence);
       if (e.data === 'pong') return;
       tries = 0;
-      clearInterval(beat);
-      beat = window.setInterval(ping, PING);
       batch(() => {
         line.set('open');
         answer.set(JSON.parse(e.data) as Answer);
@@ -115,7 +117,11 @@ export function connect(room: string, hello: () => Ask): Connection {
   /** Something changed, so don't sit out the wait. */
   const back = () => {
     if (parted()) return;
-    if (ws?.readyState === WebSocket.OPEN) return ping();
+    if (ws?.readyState === WebSocket.OPEN) {
+      // Asking also tells the others you're back.
+      ws.send(JSON.stringify({ t: 'look' } satisfies Ask));
+      return ping();
+    }
     tries = 0;
     open();
   };

@@ -1,6 +1,6 @@
 // What beats what, always one tap away.
 import { parse, rankOf, type Card } from '../core/cards.ts';
-import { bestFive, KINDS, kindOf, score } from '../core/evaluate.ts';
+import { bestFive, KINDS, kindOf, makers, score } from '../core/evaluate.ts';
 import { cardRow } from './cards.ts';
 import { h } from './dom.ts';
 
@@ -23,8 +23,9 @@ function tidy(cards: readonly Card[]): Card[] {
   return five.sort((a, b) => alike(b) - alike(a) || rankOf(b) - rankOf(a));
 }
 
-/** Strongest first. The row you're on, even with only your own two cards, shows them in place of the example. */
+/** Strongest first, with a line around the cards that make each one. The row you're on, even with only your own two cards, shows them in place of the example. */
 export function orderList(yours?: readonly Card[]): HTMLElement {
   const mine = yours && kindOf(score(yours));
-  return h('ol', { class: 'order' }, ROWS.map(([cards, how], kind) => h('li', { 'aria-current': kind === mine ? 'true' : undefined }, h('span', { class: 'order-text' }, h('b', null, KINDS[kind]), h('span', { class: 'note' }, kind === mine ? 'You have this now' : how)), cardRow(yours && kind === mine ? tidy(yours) : parse(cards)))).reverse());
+  const row = (cards: readonly Card[]) => cardRow(cards, undefined, 0, makers(cards.slice(0, 2), cards.slice(2)));
+  return h('ol', { class: 'order' }, ROWS.map(([cards, how], kind) => h('li', { 'aria-current': kind === mine ? 'true' : undefined }, h('span', { class: 'order-text' }, h('b', null, KINDS[kind]), h('span', { class: 'note' }, kind === mine ? 'You have this' : how)), row(yours && kind === mine ? tidy(yours) : parse(cards)))).reverse());
 }

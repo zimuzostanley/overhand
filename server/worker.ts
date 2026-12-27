@@ -40,7 +40,8 @@ function current(room: Room | OldRoom): Room {
 
 interface Tag {
   readonly place: number;
-  readonly since: number;
+  /** When they last said anything, pings aside. */
+  readonly heard: number;
 }
 
 async function fingerprint(key: string): Promise<string> {
@@ -111,7 +112,7 @@ export class Table extends DurableObject<Env> {
 
   /** Connected, and heard from lately: a phone that loses its signal doesn't say goodbye. */
   private here(place: number): boolean {
-    return this.at(place).some((ws) => Date.now() - Math.max(this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0, (ws.deserializeAttachment() as Tag).since) < SILENT);
+    return this.at(place).some((ws) => Date.now() - Math.max(this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0, (ws.deserializeAttachment() as Tag).heard) < SILENT);
   }
 
   private show(room: Room, only?: number): void {
@@ -141,7 +142,7 @@ export class Table extends DurableObject<Env> {
   /** Takes a seat for this connection. The same player's older one is let go. */
   private sit(ws: WebSocket, place: number): void {
     for (const old of this.at(place)) if (old !== ws) old.close(ELSEWHERE, 'elsewhere');
-    ws.serializeAttachment({ place, since: Date.now() } satisfies Tag);
+    ws.serializeAttachment({ place, heard: Date.now() } satisfies Tag);
     this.gone.delete(place);
   }
 
@@ -155,6 +156,7 @@ export class Table extends DurableObject<Env> {
     if ('key' in ask) return this.arrive(ws, ask, key as string, room);
     const place = (ws.deserializeAttachment() as Tag | null)?.place;
     if (!room || place === undefined) return tell(ws, { t: 'gone' });
+    ws.serializeAttachment({ place, heard: Date.now() } satisfies Tag);
     if (ask.t === 'end') return this.leave(room, place);
     // Asked now and then by whoever's waiting, which is also when a silent phone gets noticed.
     if (ask.t === 'look') return this.tellAll(room);

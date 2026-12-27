@@ -83,8 +83,10 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
     await page.getByRole('button', { name: 'What beats what' }).click();
     const mine = page.locator('.order [aria-current]');
     await expect(mine).toContainText(row);
-    await expect(mine).toContainText('You have this now');
+    await expect(mine).toContainText('You have this');
     await expect(mine.locator('.card')).toHaveCount(cards);
+    // A thin line around the cards that make each hand: both pairs, and not the fifth.
+    if (row !== 'Two pair') await expect(page.locator('.order li').filter({ hasText: 'Two pair' }).locator('.card.made')).toHaveCount(4);
     await expect(mine).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.study-side').getByText(says)).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).click();
