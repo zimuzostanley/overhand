@@ -57,7 +57,7 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   test.setTimeout(90_000);
   await page.goto('/');
   await page.getByRole('button', { name: 'Deal me in' }).click();
-  await expect(page.getByRole('heading', { name: 'Warm-up 1 of 3' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practice 1 of 3' })).toBeVisible();
   const act = async (name: RegExp) => {
     await page.waitForTimeout(350);
     await acts(page).filter({ hasText: name }).click();
@@ -79,27 +79,26 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   };
 
   /** The list of hands marks yours, and shows it with your own cards. */
-  const marked = async (row: string, cards: number, says: string | RegExp) => {
+  const marked = async (row: string, cards: number) => {
     await page.getByRole('button', { name: 'What beats what' }).click();
     const mine = page.locator('.order [aria-current]');
     await expect(mine).toContainText(row);
-    await expect(mine).toContainText('You have this');
+    await expect(mine).toContainText('You');
     await expect(mine.locator('.card')).toHaveCount(cards);
     // A thin line around the cards that make each hand: both pairs, and not the fifth.
     if (row !== 'Two pair') await expect(page.locator('.order li').filter({ hasText: 'Two pair' }).locator('.card.made')).toHaveCount(4);
     await expect(mine).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('.study-side').getByText(says)).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).click();
   };
 
   // The first choice is never told off. With aces, checking is stopped and betting gets paid.
   await steps('The bottom row is yours', 'The top row is Robin’s', 'The middle row is for you both', 'They come a few at a time', 'You’re playing for the pot', 'You’ve each paid a little already', 'Three things you can do', 'Now you choose');
-  await expect(page.getByText('Five shared cards will go here')).toBeVisible();
-  await marked('High card', 2, 'You don’t have a pair yet, so you’re on the bottom row.');
+  await expect(page.locator('.middle .card.space')).toHaveCount(5); await expect(page.locator('.middle-name')).toBeVisible();
+  await marked('High card', 2);
   await act(/^Call/);
-  await expect(page.getByText('Shared cards, 2 more to come')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.middle .card:not(.space)')).toHaveCount(3, { timeout: 15_000 });
   await steps('The first three shared cards', 'You have a pair of aces', 'Robin checked. What will you do?');
-  await marked('Pair', 5, 'You have a pair of aces.');
+  await marked('Pair', 5);
   await act(/^Bet/);
   await bet(page);
   await steps('A fourth card');
@@ -109,7 +108,7 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await act(/^Check/);
   await anyway(page).or(page.getByRole('heading', { name: /^You win/ })).first().waitFor();
   if (await anyway(page).count()) await insist(page);
-  await expect(page.getByRole('heading', { name: /^You win \d+ with a pair of aces/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^You win with a pair of aces/ })).toBeVisible();
   await expect(page.getByText(/That was one hand of poker/)).toBeVisible();
   await page.waitForTimeout(350);
   await next(page).click();
@@ -120,8 +119,8 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await steps('Nothing here matches', 'You could bet anyway');
   await act(/^Bet/);
   await bet(page);
-  await expect(page.getByRole('heading', { name: 'Wait. Checking is better' })).toBeVisible();
-  await expect(page.getByText(/hardly ever folds/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check instead?' })).toBeVisible();
+  await expect(page.getByText('checking is free')).toBeVisible();
   await page.waitForTimeout(350);
   await page.getByRole('button', { name: 'Choose again' }).click();
   await act(/^Check/);
@@ -142,7 +141,7 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await steps('That’s your flush', 'Now it’s your turn to bet');
   await playOut(page);
   await expect(page.getByRole('heading', { name: /with a flush/ })).toBeVisible();
-  await expect(page.getByText(/That’s the warm-up/)).toBeVisible();
+  await expect(page.getByText(/Practice done/)).toBeVisible();
   await page.waitForTimeout(350);
   await page.getByRole('button', { name: 'Start the match' }).click();
   await expect(page.getByRole('heading', { name: 'You and Robin' })).toBeVisible();
@@ -210,7 +209,7 @@ test('asking for help gives a choice and a reason', async ({ page }) => {
   await expect(hint).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.caption .good')).toHaveText(/^(Fold|Check|Call|Bet|Raise|All in)/, { timeout: 15_000 });
   // Every button there is gets explained, in place of the hint.
-  const buttons = page.getByRole('button', { name: 'What do the buttons do?' });
+  const buttons = page.getByRole('button', { name: 'Help', exact: true });
   await buttons.click();
   await expect(page.locator('.caption .good')).toHaveCount(0);
   await expect(hint).toHaveAttribute('aria-pressed', 'false');
@@ -286,10 +285,16 @@ test('a match ends when someone has all the chips, and is counted once', async (
   await expect(end).toBeVisible();
   await page.waitForTimeout(600);
   await page.goto('/#today');
-  const robin = page.locator('.row').filter({ hasText: 'Robin' });
-  await expect(robin).toContainText(won ? /Beaten$/ : 'Not beaten yet');
+  // Beaten, Robin joins the list. Not yet, Robin's still next.
+  if (won) {
+    const robin = page.locator('.row').filter({ hasText: 'Robin' });
+    await expect(robin).toContainText(/Beaten$/);
+    await robin.click();
+  } else {
+    await expect(page.getByRole('heading', { name: 'Next: Robin' })).toBeVisible();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+  }
   // Won or lost, there's another match to be had.
-  await robin.click();
   await page.getByRole('button', { name: 'Play again' }).click();
   await expect(page.locator('.count')).toHaveText('Hand 1');
   await expect(page.locator('.seat.you .seat-chips')).toHaveText(/^3[89] chips$/);
@@ -408,10 +413,10 @@ test('all in: both hands are turned up and the cards come one at a time', async 
   await known(page, { coach: 'off', matches: { robin: { won: 0, lost: 1, session: { players: ['robin'], button: 1, count: 3, bought: 0, round } } } });
   await page.goto('/#match-robin');
   await acts(page).filter({ hasText: /^Call/ }).click();
-  await expect(page.getByRole('heading', { name: 'All in. Cards up!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /from here$/ })).toBeVisible();
   await expect(page.locator('.middle .card:not(.space)')).toHaveCount(0);
   await expect(page.locator('.seat .card.back')).toHaveCount(0);
-  await expect(page.getByText('Robin has a pair of kings.')).toBeVisible();
+  await expect(page.locator('.seat').first().getByText('Pair', { exact: true })).toBeVisible();
   await expect(page.locator('.middle .card:not(.space)')).toHaveCount(3);
   await expect(page.locator('.middle .card:not(.space)')).toHaveCount(4);
   await expect(page.getByRole('heading', { name: 'You beat Robin!' })).toBeVisible();
@@ -453,7 +458,7 @@ test('the table can be seen on a phone held sideways', async ({ page }) => {
 test('anyone who knows the rules can skip the practice, before it or during it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Deal me in' }).click();
-  await expect(page.getByRole('heading', { name: 'Warm-up 1 of 3' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practice 1 of 3' })).toBeVisible();
   await page.goto('/#today');
   await expect(page.getByRole('button', { name: 'Carry on' })).toBeVisible();
   const skip = page.getByRole('button', { name: 'Skip the practice' });
@@ -477,7 +482,7 @@ test('anyone who knows the rules can skip the practice, before it or during it',
 test('each button’s name sits level with what it does', async ({ page }) => {
   await known(page, { coach: 'off' });
   await myTurn(page);
-  await page.getByRole('button', { name: 'What do the buttons do?' }).click();
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
   // Both at once, because the answer is still sliding into view.
   const gaps = await page.locator('.choices > div').evaluateAll((rows) => rows.map((row) => {
     const [name, does] = [...row.children].map((e) => {
@@ -492,40 +497,59 @@ test('each button’s name sits level with what it does', async ({ page }) => {
 });
 
 test('a hint outlines the cards that make your hand, and only while it’s open', async ({ page }) => {
-  await known(page, { coach: 'off' });
+  // Aces, and nothing that goes with them in the middle.
+  const round = { id: 'aces', players: ['robin'], start: { stacks: [40, 40], button: 1, cards: [48, 49, 44, 41, 0, 5, 10, 15, 20] }, actions: [0, 0] };
+  await known(page, { coach: 'off', matches: { robin: { won: 0, lost: 1, session: { players: ['robin'], button: 1, count: 3, bought: 0, round } } } });
   await myTurn(page);
-  for (let i = 0; i < 12 && !(await page.locator('.middle .card:not(.space)').count()); i++) {
-    if (await next(page).count()) await next(page).click();
-    else if (await acts(page).count()) await acts(page).filter({ hasText: /Call|Check/ }).click();
-    await acts(page).first().or(next(page)).first().waitFor({ timeout: 20_000 });
-    await page.waitForTimeout(400);
-  }
-  if (!(await acts(page).count())) return;
+  await expect(page.getByRole('heading', { name: 'A pair of aces' })).toBeVisible();
   const made = page.locator('.felt .card.made');
   await expect(made).toHaveCount(0);
   await page.getByRole('button', { name: 'Hint', exact: true }).click();
-  await expect(made.first()).toBeVisible();
+  await expect(made).toHaveCount(2);
   await page.getByRole('button', { name: 'Hint', exact: true }).click();
   await expect(made).toHaveCount(0);
+});
+
+test('a hint asked for early is all in view when it comes, even on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  // Four diamonds, and a bet to pay.
+  const round = { id: 'price', players: ['robin'], start: { stacks: [40, 40], button: 1, cards: [50, 22, 44, 41, 46, 30, 1, 15, 20] }, actions: [0, 0, 0, 4] };
+  await known(page, { coach: 'off', matches: { robin: { won: 0, lost: 1, session: { players: ['robin'], button: 1, count: 3, bought: 0, round } } } });
+  await page.goto('/#match-robin');
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(page.locator('.caption .odds-bar')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.querySelector('.caption .odds')!.getBoundingClientRect().bottom <= document.querySelector('.study-bar')!.getBoundingClientRect().top + 1)).toBe(true);
 });
 
 test('words are explained only when asked, and the explanation can be put away', async ({ page }) => {
   await known(page, { coach: 'off', told: ['blinds'] });
   await myTurn(page);
-  const info = page.locator('.actions button').filter({ hasText: /^What’s (the D|a raise)\?$/ });
+  const help = page.getByRole('button', { name: 'Help', exact: true });
   const text = page.locator('.say-note');
-  await expect(info).toHaveAttribute('aria-pressed', 'false');
+  await expect(help).toHaveAttribute('aria-pressed', 'false');
   await expect(text).toHaveCount(0);
-  await info.click();
-  await expect(info).toHaveAttribute('aria-pressed', 'true');
+  await help.click();
+  await expect(help).toHaveAttribute('aria-pressed', 'true');
   await expect(text).toBeInViewport({ ratio: 1 });
   // One answer at a time.
-  await page.getByRole('button', { name: 'What do the buttons do?' }).click();
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
   await expect(text).toHaveCount(0);
-  await info.click();
+  await help.click();
   await expect(text).toHaveCount(1);
-  await info.click();
+  // Choosing a size starts afresh, and then Help is about the sizes.
+  await page.waitForTimeout(350);
+  await acts(page).filter({ hasText: /Raise|Bet/ }).click();
   await expect(text).toHaveCount(0);
+  await help.click();
+  expect(await page.locator('.choices dt').allTextContents()).toEqual(await page.locator('.sizer .act b').allTextContents());
+  await help.click();
+  await expect(page.locator('.choices')).toHaveCount(0);
+});
+
+test('your turn is two short lines, and nothing else until you ask', async ({ page }) => {
+  await known(page, { coach: 'off' });
+  await myTurn(page);
+  expect((await page.locator('.study-side').innerText()).split(/\s+/).length).toBeLessThanOrEqual(16);
 });
 
 test('one-on-one, the chips line up down the left, each beside its own cards', async ({ page }) => {
@@ -565,7 +589,7 @@ test('what a chance is made of is shown at the table, and the back button leads 
     await expect(page.locator('.worked h3').first()).toHaveText('Cards that help you');
     await expect(page.locator('.worked .pip.helps').first()).toBeVisible();
     await expect(page.locator('.worked .pip.seen')).toHaveCount(2);
-    await expect(page.locator('.worked')).toContainText('% of the time');
+    await expect(page.locator('.worked')).toContainText(/You’ll get one \d+% of the time/);
     await how.click();
     await expect(page.locator('.worked')).toHaveCount(0);
   }
@@ -593,9 +617,9 @@ test('starting over asks first, then goes back to the first practice round', asy
   await page.getByRole('button', { name: 'Start over from the beginning' }).click();
   await page.getByRole('button', { name: 'Start over', exact: true }).click();
   await page.getByRole('button', { name: 'Deal me in' }).click();
-  await expect(page.getByRole('heading', { name: 'Warm-up 1 of 3' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practice 1 of 3' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Warm-up 1 of 3' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Practice 1 of 3' })).toBeVisible();
 });
 
 test('the screen stays on at the table, in a lesson and looking back, and only there', async ({ page }) => {

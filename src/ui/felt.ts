@@ -1,6 +1,6 @@
 // The table: who sits where, what they've put in, and the cards.
 import type { Card } from '../core/cards.ts';
-import { bestFive } from '../core/evaluate.ts';
+import { bestFive, KINDS, kindOf, score } from '../core/evaluate.ts';
 import { chips } from '../core/explain.ts';
 import { CALL, FOLD, Hand, OVER, PREFLOP } from '../core/hand.ts';
 import type { Point } from '../core/lessons.ts';
@@ -66,6 +66,12 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, made, 
 
   const pointed = (what: number | string): boolean => (Array.isArray(point) ? point.includes(what) : point === what);
 
+  /** What someone has, once the cards are up. */
+  const has = (i: number): string => {
+    const kind = kindOf(score([...hand.hole(i), ...board]));
+    return kind ? (KINDS[kind] as string) : board.length < 5 ? 'Nothing yet' : 'Nothing';
+  };
+
   const seat = (i: number): Child => {
     const you = isYou(round, i);
     const front = i === YOU;
@@ -74,16 +80,13 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, made, 
     const lit = best && !out ? (winners.has(i) ? best : []) : undefined;
     const cards = !open ? (out ? null : h('span', { class: 'cards' }, cardBack(), cardBack())) : cardRow(hand.hole(i), lit, 0, you ? made : undefined);
     const name = nameAt(round, i);
-    const status = winners.has(i) ? `Wins ${wonBy(hand, i)}` : away.includes(i) && !out ? 'Away' : say[i];
+    const status = winners.has(i) ? `Wins ${wonBy(hand, i)}` : away.includes(i) && !out ? 'Away' : shown && !out && known(hand, i) ? has(i) : say[i];
     const text = h('span', { class: 'seat-text' }, h('span', { class: 'seat-name' }, h('span', null, name), i === hand.button ? h('i', { class: pointed('dealer') ? 'dealer point' : 'dealer', title: 'Dealer', 'aria-label': 'Dealer' }, 'D') : null), h('span', { class: 'seat-chips' }, you || hand.size === 2 ? chips(final[i] as number) : String(final[i])), h('span', { class: 'seat-say' }, status || '\u00a0'));
     const cls = ['seat', front ? 'you' : '', out ? 'out' : '', !point && hand.toAct === i ? 'acting' : '', !point && winners.has(i) ? 'won' : '', pointed(i) ? 'point' : ''].filter(Boolean).join(' ');
     const style = front || hand.size === 2 ? undefined : `grid-area:${place(i, hand.size - 1)}`;
     return you || !tap ? h('div', { class: cls, style }, text, cards) : h('button', { type: 'button', class: cls, style, title: `How ${name} plays`, onclick: () => tap(i) }, text, cards);
   };
 
-  // What the middle row is, and how much of it is still to come.
-  const left = 5 - board.length;
-  const middle = hand.over && !waiting ? 'Shared cards' : left === 5 ? 'Five shared cards will go here' : left ? `Shared cards, ${left} more to come` : 'Shared cards, all five';
 
   const pot = hand.pot - hand.unmatched;
   // Once it's won, it's in the winner's pile.
@@ -91,11 +94,11 @@ export function felt({ round, reveal = false, fresh = 0, paid = 0, dealt, made, 
   const duel = hand.size === 2;
   // One-on-one there's room for everyone's chips, all to the same scale so the piles can be compared.
   const heap = (chips: number, fresh = 0): SVGSVGElement => pile(chips, 4, 3, fresh, 'left');
-  const thePot = h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, duel ? heap(inPot, paid) : pile(inPot, 6, 2, paid), h('span', { class: 'pot-text' }, `Pot ${pot}`));
+  const thePot = h('div', { class: pointed('pot') ? 'pot point' : 'pot' }, duel ? heap(inPot, paid) : pile(inPot, 6, 2, paid), h('span', { class: hand.over && !waiting ? 'pot-text spent' : 'pot-text' }, `Pot ${pot}`));
   const shared = h(
     'div',
     { class: 'shared' },
-    h('div', { class: 'middle-name' }, middle),
+    h('div', { class: 'middle-name' }, 'Shared cards'),
     h('div', { class: pointed('middle') ? 'middle point' : 'middle', role: 'group', 'aria-label': hand.street === PREFLOP ? 'No cards in the middle yet' : 'In the middle' }, [...cardRow(board, hand.street === OVER && best ? best : undefined, fresh, made).childNodes], Array.from({ length: 5 - board.length }, cardSpace)),
   );
 

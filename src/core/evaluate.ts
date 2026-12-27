@@ -116,11 +116,14 @@ export function describe(s: number): string {
   }
 }
 
-/** The cards that make your hand what it's called: both tens of a pair, all five of a flush, or your own highest card. */
+/** The same without the details, which the cards themselves show: "a straight", "two pair". */
+export const brief = (s: number): string => describe(s).split(',')[0] as string;
+
+/** The cards that make your hand what it's called: both tens of a pair, all five of a flush. With nothing yet, the four that are one short of a flush. */
 export function makers(hole: readonly Card[], board: readonly Card[]): Card[] {
   const all = [...hole, ...board];
   const kind = kindOf(score(all));
-  if (kind === 0) return board.length ? [hole.reduce((a, b) => (rankOf(b) > rankOf(a) ? b : a))] : [];
+  if (kind === 0) return board.length < 5 ? [0, 1, 2, 3].map((s) => all.filter((c) => suitOf(c) === s)).find((of) => of.length === 4) ?? [] : [];
   // Among the five that count, so a third pair stays out of it.
   const five = all.length < 5 ? all : bestFive(all);
   return [1, 2, 3, 7].includes(kind) ? five.filter((c) => five.some((d) => d !== c && rankOf(d) === rankOf(c))) : five;

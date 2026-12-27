@@ -71,9 +71,9 @@ describe('the coach', () => {
           const kind = j.best === FOLD ? 'fold' : j.best > 0 ? 'raise' : hand.toCall ? 'call' : 'check';
           kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
           expect(text).not.toMatch(/NaN|undefined|%/);
-          expect(text.split(' ').length, text).toBeLessThanOrEqual(36);
+          expect(text.split(' ').length, text).toBeLessThanOrEqual(20);
           if (kind === 'fold' && j.chance < j.price) expect(text).toBe(against(j));
-          if (kind === 'fold' && j.chance >= j.price) expect(text).not.toMatch(/you need/);
+          if (kind === 'fold' && j.chance >= j.price) expect(text).not.toMatch(/You need|too little/);
           if (kind === 'call' && j.chance < j.price) expect(text).not.toMatch(/worth paying|just enough/);
           if (hand.street === RIVER) expect(text).not.toMatch(/when your card comes|betting to come/);
         }
@@ -146,7 +146,7 @@ describe('the coach', () => {
     const all = judge({ start: { stacks: [200, 200], button: 0, cards: parse('Kd 7h 9c 4d 2c 7s 9h Js 3c') }, actions: [], styles: [undefined, PLAYERS.noor.style], also: 200 });
     expect(j.best).toBeGreaterThan(0);
     expect(verdict(all, 200)).toMatchObject({ mistake: true, oversized: true });
-    expect(because(hand, all, 'Noor', 200)).toMatch(/risk 199 to win 3/);
+    expect(because(hand, all, 'Noor', 200)).toBe('You’d risk 199 to win 3.');
   });
   it('never stops anyone for not bluffing, or for betting when ahead', () => {
     const random = seeded(4);
@@ -188,7 +188,7 @@ describe('the coach', () => {
       const start = { stacks, button, cards: parse(cards) };
       const hand = replay(start, actions);
       const j = judge({ start, actions, styles: [undefined, PLAYERS[who].style], also: taken });
-      return { v: verdict(j, taken), j, said: praise(hand, j, taken, 'Kit') };
+      return { v: verdict(j, taken), j, said: praise(hand, j, taken) };
     };
     // Four-two, all in before the flop.
     expect(at('4d 2c As Kd 9c 8c 3h Js 5d', [40], 'kit', CALL).v.mistake).toBe(true);
@@ -210,15 +210,14 @@ describe('the coach', () => {
           const j = judge({ start, actions, styles: [undefined, PLAYERS[who].style] });
           for (const o of j.options) {
             const v = verdict(j, o.action);
-            const said = v.mistake ? undefined : praise(hand, j, o.action, 'Kit');
-            if (said?.includes('just as good')) expect(v.cost).toBeLessThanOrEqual(1);
-            if (said?.includes('often folds')) expect(o.folds).toBeGreaterThanOrEqual(0.5);
+            const said = v.mistake ? undefined : praise(hand, j, o.action);
+            if (said) expect(said.split(' ').length, said).toBeLessThanOrEqual(6);
+            if (said?.endsWith('was better.')) expect(v.cost).toBeGreaterThan(1);
             if (said?.startsWith('Good')) expect(Math.sign(v.best.action)).toBe(Math.sign(o.action));
             if (o.action > 0 && o.action === j.best && !o.strong && hand.board.length) {
               expect(hand.high, 'no bluffing at a bet').toBe(0);
               expect(o.folds).toBeGreaterThanOrEqual(0.2);
             }
-            if (said?.includes('too much')) expect(j.chance).toBeLessThan(j.price);
           }
         }
         const a = decide(hand, hand.toAct ? PLAYERS[who].style : STEADY, hand.board.length ? strengths(hand.board) : undefined, random);

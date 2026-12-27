@@ -1,8 +1,8 @@
 // The table you play at.
 import { comboOf, DECK } from '../core/cards.ts';
 import { everyones, kindOf, score } from '../core/evaluate.ts';
-import { actionLabel, because, doing, missedBluff, praise as praiseFor } from '../core/explain.ts';
-import { BIG_BLIND, blindAt, BUY_IN, CALL, FOLD, Hand, PREFLOP, type Action } from '../core/hand.ts';
+import { actionLabel, because, missedBluff, praise as praiseFor } from '../core/explain.ts';
+import { BIG_BLIND, blindAt, BUY_IN, CALL, FOLD, PREFLOP, type Action } from '../core/hand.ts';
 import { verdict, type Judgement } from '../core/judge.ts';
 import { OPENING, openingCards, openingMove, type Beat } from '../core/opening.ts';
 import { decide, PLAYERS, type PlayerId } from '../core/players.ts';
@@ -17,7 +17,7 @@ import { explained, helpers, priced } from './help.ts';
 import { odds } from './insight.ts';
 import { noteFor, type Note } from './notes.ts';
 import { change, settings, type Match, type Seats, type Session } from './settings.ts';
-import { acts, buttonBar, details, drawLine, flipRanking, holding, outcome, ranking, runOut, since, sizer, startLine, story, watching, yourTurn } from './table.ts';
+import { acts, buttonBar, details, flipRanking, holding, outcome, ranking, runOut, sizer, watching, yourCards, yourTurn } from './table.ts';
 import { against, iconButton, iconLink, primary, quiet } from './widgets.ts';
 
 const ORDER: Readonly<Record<Seats, readonly PlayerId[]>> = { 4: ['robin', 'noor', 'kit'], 6: ['robin', 'noor', 'kit', 'alex', 'sam'] };
@@ -102,14 +102,6 @@ function caught(r: Round): string | undefined {
   return (r.actions[at] as number) > 0 && board.length ? `Your bluff got called. ${playerAt(r, 1).about}` : undefined;
 }
 
-/** Whether how someone plays is a reason for the coach's choice, and not an argument against it. */
-function speaksFor(who: PlayerId, hand: Hand, best: Action, taken: Action): boolean {
-  if (who === 'robin') return best > 0 || (taken > 0 && !hand.toCall);
-  if (who === 'noor') return best === FOLD;
-  if (who === 'kit') return hand.toCall > 0 && best === CALL && taken === FOLD;
-  return false;
-}
-
 /** `who` for a one-on-one match; left out, the big table. */
 export function playScreen(who?: PlayerId): Child {
   const match = (): Match => (who && settings.peek().matches[who]) || { won: 0, lost: 0 };
@@ -131,7 +123,7 @@ export function playScreen(who?: PlayerId): Child {
   /** All in and cards still to come: how many are out. */
   const dealt = signal<number | undefined>(undefined);
   const looking = signal(false);
-  /** How far through a warm-up hand's explanation you are, this turn. */
+  /** How far through a practice hand's explanation you are, this turn. */
   const step = signal(0);
   const about = signal<number | undefined>(undefined);
   const advice = signal<Judgement | undefined>(undefined);
@@ -181,7 +173,7 @@ export function playScreen(who?: PlayerId): Child {
     return now.over || now.toAct !== YOU || session().warmup !== undefined ? undefined : noteFor(now, settings().told);
   });
 
-  /** What a warm-up hand is showing you now, and whether there's more before you choose. */
+  /** What a practice hand is showing you now, and whether there's more before you choose. */
   const beat = computed((): (Beat & { readonly more: boolean }) | undefined => {
     const warm = session().warmup;
     const now = hand();
@@ -191,7 +183,7 @@ export function playScreen(who?: PlayerId): Child {
     return one && { ...one, more: step() < all.length - 1 };
   });
 
-  const helper = helpers({ sizing, note, guided: () => Boolean(beat()) });
+  const helper = helpers({ sizing, note });
 
   /** Your choice. With the coach on, a costly one is stopped before anyone sees what it leads to. */
   const choose = async (action: Action) => {
@@ -223,14 +215,14 @@ export function playScreen(who?: PlayerId): Child {
       const tip = `bluff-${who}`;
       const teach = rivalName && now.board.length && missedBluff(j, action) && !settings.peek().told.includes(tip);
       if (teach) change({ told: [...settings.peek().told, tip] });
-      let text = teach ? `That’s safe. But ${rivalName} folds to a ${now.high ? 'raise' : 'bet'} here so often that even a bluff would pay.` : again ? `You could have ${now.high ? 'raised' : 'bet'} there. ${because(now, j, rivalName, action)}` : v.mistake ? undefined : praiseFor(now, j, action, rivalName);
+      let text = teach ? `${rivalName} folds so often here that a bluff would pay.` : praiseFor(now, j, action);
       // Prices and close calls mean nothing until they've been explained.
       if (session.peek().warmup !== undefined && !/^Good (bet|raise|check)/.test(text ?? '')) text = undefined;
       if (text?.startsWith('Good')) {
         if (heard.has(text)) text = undefined;
         else heard.add(text);
       }
-      good = text ? { text, good: text.startsWith('Good') || text.startsWith('That was close') } : undefined;
+      good = text ? { text, good: text.startsWith('Good') } : undefined;
     }
     batch(() => {
       checking.set(false);
@@ -314,8 +306,8 @@ export function playScreen(who?: PlayerId): Child {
     const wrong = mistakesIn(p).length > 0;
     const reckless = mistakesIn(p).some((m) => ['loose', 'price', 'pushy'].includes(m.habit));
     if (Math.abs(net) < handAt(p).blind * 5) return undefined;
-    if (net < 0 && !wrong) return (clean(p) ? 'You played that well and still lost. That happens. Keep making the same choices.' : 'Some of that was close, and it went against you.');
-    if (net > 0 && reckless) return 'You won, but you were lucky. Next time it’ll probably cost you.';
+    if (net < 0 && !wrong) return clean(p) ? 'You played that well and still lost.' : 'That was close, and it went against you.';
+    if (net > 0 && reckless) return 'You won, but you were lucky.';
     return undefined;
   };
 
@@ -333,25 +325,17 @@ export function playScreen(who?: PlayerId): Child {
       end === 'won' ? h('h2', null, `You beat ${playerAt(r, 1).name}!`) : end === 'lost' ? h('h2', null, `${playerAt(r, 1).name} has all your chips`) : null,
       end ? h('p', null, `${outcome(r)}.`) : h('h2', null, outcome(r)),
       lines ? h('p', null, lines) : null,
-      caught(r) || (now.showdown && left < (r.start.stacks[YOU] as number) && praise()?.text.includes('ahead')) ? null : well(),
+      caught(r) ? null : well(),
       insisted() || !coached ? (p && luck(p) ? h('p', null, luck(p)) : null) : p && netOf(p) < 0 && luck(p) ? h('p', null, luck(p)) : null,
-      end === 'won' ? h('p', { class: 'learned' }, playerAt(r, 1).learned) : end === 'lost' ? h('p', null, 'One match is mostly luck. Play again: over a few, the better player comes out ahead.') : null,
-      warm === 0 ? h('p', { class: 'learned' }, 'That was one hand of poker: from getting your cards to someone winning.') : null,
-      warm === OPENING.length - 1 ? h('p', { class: 'learned' }, `That’s the warm-up. Next is a real match, with random cards. You each get ${PLAYERS[who ?? 'robin'].chips} chips, and you win by taking all of Robin’s.`) : null,
-      !who && short(left) ? h('p', null, `${left ? `You’re down to ${left} chips` : 'You’re out of chips'}, so you’ll buy in again for the next hand.`) : null,
+      end === 'won' ? h('p', { class: 'learned' }, playerAt(r, 1).learned) : end === 'lost' ? h('p', null, 'One match is mostly luck.') : null,
+      warm === 0 ? h('p', { class: 'learned' }, 'That was one hand of poker.') : null,
+      warm === OPENING.length - 1 ? h('p', { class: 'learned' }, 'Practice done. Now win all Robin’s chips.') : null,
+      !who && short(left) ? h('p', null, `You’ll start the next hand with ${BUY_IN} chips again.`) : null,
       p && !coached && mistakesIn(p).length ? h('div', { class: 'actions' }, quiet('show', 'See what went wrong', () => { location.hash = `#hand-${p.id}`; })) : null,
     );
   };
 
   const well = (): Child => (praise() ? h('p', { class: praise()?.good ? 'praise' : 'muted' }, praise()?.text) : null);
-
-  /** You're out, so there's time to look at who's still in. */
-  const watch = (r: Round): Child => {
-    const now = handAt(r);
-    const at = r.actions.findLastIndex((a, i) => a > 0 && handAt(r, i).toAct !== YOU);
-    const seat = at < 0 ? -1 : handAt(r, at).toAct;
-    return seat > 0 && !now.folded[seat] ? h('p', null, playerAt(r, seat).about) : null;
-  };
 
   const look = () => flipRanking(looking);
 
@@ -366,9 +350,8 @@ export function playScreen(who?: PlayerId): Child {
     const n = dealt();
     if (n !== undefined) return watching(r, n);
     if (now.over) return over();
-    const lines = story(r);
     if (now.toAct !== YOU) {
-      return h('div', { class: 'stack' }, h('p', { class: 'story' }, lines.length ? lines.slice(-3).map((l) => h('span', null, l)) : h('span', null, 'New hand.')), well(), now.folded[YOU] ? watch(r) : null, them);
+      return h('div', { class: 'stack' }, yourCards(now), well(), them);
     }
     const bad = stopped();
     if (bad) {
@@ -377,9 +360,8 @@ export function playScreen(who?: PlayerId): Child {
       return h(
         'div',
         { class: 'stack', role: 'alert' },
-        h('h2', null, oversized ? 'Wait. That’s far more than you need' : `Wait. ${doing(now, best.action)} is better`),
+        h('h2', null, `${actionLabel(now, best.action).replace(/,.*/, '')} instead?`),
         bad.j.toCall && now.board.length && !oversized ? odds(bad.j, why) : h('p', null, why),
-        who && now.board.length && speaksFor(who, now, best.action, bad.action) ? h('p', { class: 'muted' }, playerAt(r, 1).about) : null,
       );
     }
     const j = advice();
@@ -388,31 +370,27 @@ export function playScreen(who?: PlayerId): Child {
       return h(
         'div',
         { class: 'stack', 'aria-live': 'polite' },
-        step() ? null : well(),
         h('h2', null, said.head),
         said.choices ? explained(now, playerAt(r, 1).name) : h('p', null, said.say),
-        said.more ? null : [priced(now) ? helper.chance(now, j) : null, helper.buttons(now, r, j)],
+        said.more ? null : [priced(now) && j ? odds(j) : null, helper.buttons(now, r, j)],
+        step() ? null : well(),
         them,
       );
     }
     return h(
       'div',
       { class: 'stack' },
-      well(),
-      since(lines),
-      h('h2', null, `You have ${holding(now)}`),
-      now.board.length ? null : h('p', null, startLine(now, j)),
-      drawLine(now),
-      helper.shown(now) ? helper.chance(now, j) : null,
-      them,
+      yourCards(now),
       helper.buttons(now, r, j),
+      well(),
+      them,
     );
   };
 
   const raise = () => {
     const now = current();
     if (now.minRaise === now.maxRaise) void choose(now.maxRaise);
-    else sizing.set(true);
+    else batch(() => { helper.close(); sizing.set(true); });
   };
 
   const buttons = (): Child => {
@@ -459,7 +437,7 @@ export function playScreen(who?: PlayerId): Child {
   });
   const title = (): string => {
     const s = session();
-    return s.warmup !== undefined ? `Warm-up ${s.warmup + 1} of ${OPENING.length}` : who ? `You and ${PLAYERS[who].name}` : `Hand ${s.count}`;
+    return s.warmup !== undefined ? `Practice ${s.warmup + 1} of ${OPENING.length}` : who ? `You and ${PLAYERS[who].name}` : `Hand ${s.count}`;
   };
   /** For screen readers, which miss words that arrive along with their box. */
   const spoken = (): string => {

@@ -102,21 +102,16 @@ describe('a hand', () => {
 
 describe('what the buttons do', () => {
   const start = deal([40, 40], 'As Ad Ks Kd');
-  const at = (...actions: number[]) => choices(actions.reduce((h, a) => h.act(a), new Hand(start)), 'Robin').map(([label, ...means]) => `${label}: ${means.join(' ')}`);
+  const at = (...actions: number[]) => choices(actions.reduce((h, a) => h.act(a), new Hand(start)), 'Robin').map(([label, does]) => `${label}: ${does}`);
   it('says what comes next, for this very turn', () => {
-    expect(at()).toEqual([
-      'Fold: Give up this hand. You lose the 1 you’ve put in.',
-      'Call 1: Pay 1 and stay in. If Robin doesn’t raise, three shared cards come. If Robin does, you choose again.',
-      'Raise: Go higher than the bet so far. Robin must pay the same or fold. If Robin folds, you win the pot.',
-    ]);
-    expect(at(CALL)[0]).toBe('Check: Pay nothing and stay in. Then three shared cards come.');
-    expect(at(CALL, CALL)[0]).toBe('Check: Pay nothing and stay in. If Robin checks too, the fourth shared card comes. If Robin bets, you choose again.');
-    expect(at(CALL, CALL, CALL, CALL, CALL, CALL, CALL)[0]).toBe('Check: Pay nothing and stay in. Then the cards are shown, and the best five win.');
-    expect(at(CALL, CALL)[1]).toBe('Bet: Be the first to put chips in. Robin must pay the same or fold. If Robin folds, you win the pot.');
-    const sizes = (stacks: number[], ...actions: number[]) => amountsMean(actions.reduce((h, a) => h.act(a), new Hand(deal(stacks, 'As Ad Ks Kd'))), 'Robin');
-    expect(sizes([40, 40]).map(([label]) => label)).toEqual(['Smallest', 'Usual', 'All in']);
-    expect(sizes([40, 40]).at(-1)!.slice(1)).toEqual(['Every chip you have.', 'If Robin folds, you win the pot. If Robin calls, there’s no more betting: the rest of the shared cards come at once, and the best five win. Lose, and you’re out of chips.']);
-    expect(sizes([60, 20]).at(-1)).toEqual(['The most', 'As much as Robin can match.', 'If Robin folds, you win the pot. If Robin calls, there’s no more betting: the rest of the shared cards come at once, and the best five win. Lose, and you still have 40 chips.']);
-    expect(at(40)).toEqual(['Fold: Give up this hand. You lose the 2 you’ve put in.', 'Call 38: Put in your last 38 and stay in. Then the rest of the shared cards come, and the best five win.']);
+    expect(at()).toEqual(['Fold: You lose the 1 you’ve put in.', 'Call 1: Then three shared cards come, unless Robin raises.', 'Raise: Robin must match it or fold.']);
+    expect(at(CALL)[0]).toBe('Check: Then three shared cards come.');
+    expect(at(CALL, CALL)).toEqual(['Check: Then the fourth card comes, unless Robin bets.', 'Bet: Robin must match it or fold.']);
+    expect(at(CALL, CALL, CALL, CALL, CALL, CALL)[0]).toBe('Check: Then you both show your cards, unless Robin bets.');
+    expect(at(CALL, CALL, CALL, CALL, CALL, CALL, CALL)[0]).toBe('Check: Then the cards are shown.');
+    expect(at(40)).toEqual(['Fold: You lose the 2 you’ve put in.', 'Call 38: Then the rest of the shared cards come.']);
+    const sizes = (stacks: number[], ...actions: number[]) => amountsMean(actions.reduce((h, a) => h.act(a), new Hand(deal(stacks, 'As Ad Ks Kd'))));
+    expect(sizes([40, 40])).toEqual([['Smallest', 'The least allowed. Counts the 1 you’ve put in.'], ['Usual', 'What most players do.'], ['All in', 'No more betting after this. Lose, and you’re out.']]);
+    expect(sizes([60, 20]).at(-1)).toEqual(['The most', 'No more betting after this. Lose, and you keep 40.']);
   });
 });

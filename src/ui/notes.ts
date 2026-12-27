@@ -7,16 +7,12 @@ import { YOU } from './history.ts';
 
 export interface Note {
   readonly id: string;
-  /** The question it answers, on its button. */
-  readonly name: string;
   readonly text: string;
-  /** The story behind the word. */
-  readonly story?: string;
 }
 
-const named = (id: string, name: string): Note => {
-  const w = wordOf(id);
-  return { id, name, text: w.means, story: w.story };
+const named = (id: string): Note => {
+  const { word, means } = wordOf(id);
+  return { id, text: `${word}: ${means.charAt(0).toLowerCase()}${means.slice(1)}` };
 };
 
 /** What's worth explaining at your turn: the most pressing thing not offered yet, or else whatever was offered longest ago. `told` is in order. */
@@ -26,21 +22,21 @@ export function noteFor(hand: Hand, told: readonly string[]): Note | undefined {
   // With a price or cards to come to think about, the words can wait for a quieter turn.
   const quiet = early || (!hand.toCall && !coming(hand, YOU));
   const all: readonly (readonly [when: boolean, note: Note])[] = [
-    [hand.toCall > 0 && hand.toCall === hand.stacks[YOU], named('all-in', 'What’s all in?')],
-    [hand.blind > BIG_BLIND, { id: 'doubled', name: 'Why did the blinds go up?', text: 'The blinds have doubled, so sitting and waiting costs more. In a match they double every so often, so that it ends.' }],
-    [hand.size > 2, { id: 'crowd', name: 'Why fold more here?', text: 'With more players at the table, somebody usually has something. Play fewer hands than you did one-on-one, and fold the rest.' }],
-    [early && hand.high > hand.blind, { id: 'raised', name: 'What’s a raise?', text: 'A raise means you must pay more to stay in. Match it, raise again, or fold.' }],
-    [!early && hand.toCall > 0, { id: 'price', name: 'What’s the bar?', text: 'The bar fills up to how often you’d win. The mark is how often you need to. Short of the mark, fold. Well past it, pay.' }],
-    [quiet && made === 5, named('flush', 'What’s a flush?')],
-    [quiet && made === 6, named('full', 'What’s a full house?')],
-    [early, named('blinds', 'What’s a blind?')],
-    [early, named('button', 'What’s the D?')],
-    [quiet && hand.street === FLOP, named('flop', 'What’s the flop?')],
-    [quiet && hand.street === TURN, named('turn', 'What’s the turn?')],
-    [quiet && hand.street === RIVER, named('river', 'What’s the river?')],
-    [quiet && !early, named('pot', 'What’s the pot?')],
-    [early && hand.toCall > 0, named('call', 'What’s a call?')],
-    [!early && !hand.toCall, named('bluff', 'What’s a bluff?')],
+    [hand.toCall > 0 && hand.toCall === hand.stacks[YOU], named('all-in')],
+    [hand.blind > BIG_BLIND, { id: 'doubled', text: 'The blinds have doubled, so waiting costs more.' }],
+    [hand.size > 2, { id: 'crowd', text: 'The more players, the better your cards need to be.' }],
+    [early && hand.high > hand.blind, { id: 'raised', text: 'After a raise, you must pay more to stay in.' }],
+    [!early && hand.toCall > 0, { id: 'price', text: 'In a hint, the bar is how often you’d win. The mark is how often you need to.' }],
+    [quiet && made === 5, named('flush')],
+    [quiet && made === 6, named('full')],
+    [early, named('blinds')],
+    [early, named('button')],
+    [quiet && hand.street === FLOP, named('flop')],
+    [quiet && hand.street === TURN, named('turn')],
+    [quiet && hand.street === RIVER, named('river')],
+    [quiet && !early, named('pot')],
+    [early && hand.toCall > 0, named('call')],
+    [!early && !hand.toCall, named('bluff')],
   ];
   const now = all.flatMap(([when, n]) => (when ? [n] : []));
   return now.sort((a, b) => told.indexOf(a.id) - told.indexOf(b.id))[0];

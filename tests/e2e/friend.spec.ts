@@ -67,7 +67,7 @@ test('two people play a hand, each seeing only their own cards until they’re s
   // Whoever joined acts first.
   await expect(acts(guest).first()).toBeVisible();
   await expect(acts(host)).toHaveCount(0);
-  await expect(host.getByText('Ann’s turn.')).toBeVisible();
+  await expect(host.locator('.seat.acting')).toContainText('Ann');
   for (const p of [host, guest]) await expect(p.locator('.seat:not(.you) .card:not(.back)')).toHaveCount(0);
   await expect(guest.getByRole('button', { name: 'Hint', exact: true })).toBeVisible();
   while (await move([guest, host], /Call|Check/));
@@ -80,7 +80,6 @@ test('two people play a hand, each seeing only their own cards until they’re s
   // The next one waits for both.
   await host.getByRole('button', { name: 'Next hand' }).click();
   await expect(host.getByRole('button', { name: 'Waiting for Ann' })).toBeDisabled();
-  await expect(guest.getByText('Zim is ready.')).toBeVisible();
   await guest.getByRole('button', { name: 'Next hand' }).click();
   for (const p of [host, guest]) await expect(p.locator('.bar-top .count')).toHaveText('Hand 2');
   await expect(acts(host).first()).toBeVisible();
@@ -95,7 +94,7 @@ test('a fold keeps the cards secret, there and in Hands', async ({ browser }) =>
   if (await host.locator('.sizer').count()) { await host.waitForTimeout(320); await host.locator('.sizer .act').first().click(); }
   await move([guest], /Fold|Check/);
   if (await guest.getByRole('button', { name: 'Next hand' }).count()) {
-    await expect(host.locator('.study-side h2')).toHaveText(/You win \d+\. Ann folded/);
+    await expect(host.locator('.study-side h2')).toHaveText(/You win\. Ann folded/);
     await expect(host.locator('.seat:not(.you) .card:not(.back)')).toHaveCount(0);
     await host.goto('/#hands');
     await host.locator('.row').first().click();
@@ -113,14 +112,14 @@ test('all in runs the cards out on both phones, and a match can be played again 
     const open = (await guest.locator('.sizer').count()) ? guest : host;
     if (await open.locator('.sizer').count()) { await open.waitForTimeout(320); await open.locator('.sizer .act').last().click(); }
     await move(both, /Call/);
-    for (const p of both) await expect(p.getByText('All in. Cards up!')).toBeVisible();
+    for (const p of both) await expect(p.getByRole('heading', { name: /from here$/ })).toBeVisible();
     for (const p of both) await expect(p.getByRole('button', { name: /^(Next hand|Play again)$/ })).toBeVisible({ timeout: 15_000 });
     if (await host.getByRole('button', { name: 'Play again' }).count()) break;
     for (const p of both) await p.getByRole('button', { name: 'Next hand' }).click();
   }
   const heads = await Promise.all(both.map((p) => p.locator('.study-side h2').textContent()));
   expect(heads.sort((a, b) => Number(a!.startsWith('You')) - Number(b!.startsWith('You'))).join()).toMatch(/^(Ann|Zim) has all the chips,You beat (Ann|Zim)!$/);
-  await expect(host.locator('.tally')).toHaveText(/Matches won: you [01], Ann [01]\./);
+  await expect(host.locator('.tally')).toHaveText(/^You [01], Ann [01]$/);
   for (const p of both) await p.getByRole('button', { name: 'Play again' }).click();
   for (const p of both) await expect(p.locator('.seat-chips').first()).toHaveText(/3[89] chips/);
   await expect(host.locator('.bar-top .count')).toHaveText('Hand 1');
@@ -136,14 +135,14 @@ test('the game waits through a reload, a lost signal and a closed app', async ({
   await expect(acts(host).first()).toBeVisible();
   // Gone, and back by the link.
   await guest.goto('about:blank');
-  await expect(host.getByText('Ann is away. The game waits for them.')).toBeVisible({ timeout: 16_000 });
+  await expect(host.getByText('The game waits for Ann.')).toBeVisible({ timeout: 16_000 });
   await expect(host.locator('.seat:not(.you) .seat-say')).toHaveText('Away');
   // Playing on is fine meanwhile.
   await move([host], /Check/);
   await guest.goto(link);
   await expect(felt(guest)).toBeVisible();
   await expect(guest.locator('.middle .card:not(.space)')).toHaveCount(3);
-  await expect(host.getByText('Ann is away')).toHaveCount(0);
+  await expect(host.getByText('The game waits')).toHaveCount(0);
   // Home and back again.
   await host.getByRole('link', { name: 'Leave the table' }).click();
   await expect(host.getByRole('link', { name: /Play with friends/ })).toContainText('Hand 1. You have 38 of 80 chips');
@@ -288,10 +287,10 @@ test('starts short, seats a latecomer to watch, and shows them nothing they shou
   await host.getByRole('button', { name: 'Start with 2' }).click();
   await expect(felt(ann)).toBeVisible();
   await bo.goto(link);
-  await expect(bo.getByText('They’ve already started.')).toBeVisible();
+  await expect(bo.getByText('Watch now, play the next match.')).toBeVisible();
   await sit(bo, link, 'Bo');
   await expect(felt(bo)).toBeVisible();
-  await expect(bo.getByText('You’re out until the next match. You can watch.')).toBeVisible();
+  await expect(bo.getByText('You’re out until the next match.')).toBeVisible();
   await expect(bo.locator('.seat-name', { hasText: 'You' })).toHaveCount(0);
   await expect(bo.locator('.seat .card:not(.back)')).toHaveCount(0);
   await expect(acts(bo)).toHaveCount(0);
@@ -309,7 +308,7 @@ test('with three, someone who goes away is played for until they’re back', asy
   const gone = pages[at]!;
   const rest = pages.filter((p) => p !== gone);
   await gone.goto('about:blank');
-  for (const p of rest) await expect(p.getByText(`${NAMES[at]} is away. The game goes on without them in a moment.`)).toBeVisible({ timeout: 16_000 });
+  for (const p of rest) await expect(p.getByText(`The game goes on without ${NAMES[at]} soon.`)).toBeVisible({ timeout: 16_000 });
   await expect.poll(async () => (await Promise.all(rest.map((p) => acts(p).count()))).some(Boolean), { timeout: 40_000 }).toBe(true);
   await move(rest, /Fold/);
   // Not so fast that it counts as a double tap.
@@ -331,7 +330,7 @@ test('leaving the waiting list gives the place back, and the maker can call it o
   await ann.getByRole('button', { name: 'Leave' }).click();
   await expect(host.locator('.guests li')).toHaveText(['Zim (you)', 'Bo', 'Waiting…', 'Waiting…']);
   await expect(bo.locator('.guests li')).toHaveText(['Bo (you)', 'Zim', 'Waiting…', 'Waiting…']);
-  await host.getByRole('button', { name: 'Cancel this game' }).click();
+  await host.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(bo.getByRole('heading', { name: 'This game has ended' })).toBeVisible();
-  await expect(host.getByRole('link', { name: /Play with friends/ })).toContainText('2 to 6 of you');
+  await expect(host.getByRole('link', { name: /Play with friends/ })).toContainText('2 to 6, each');
 });

@@ -76,7 +76,7 @@ export const OPENING: readonly Opening[] = [
       [
         { head: 'Now you have four hearts', say: 'Two are yours and two are in the middle. One more makes a flush.', point: [0, 'middle'] },
         { head: 'But Robin bets 4', say: 'To stay in, you have to pay 4 too. Is that worth it?', point: [1] },
-        { head: 'The bar can tell you', say: 'You’d pay 4 of a 12-chip pot. So you need to win one time in three: that’s the mark. The bar is how often you would.' },
+        { head: 'The bar can tell you', say: 'You’d pay 4 of a 12-chip pot. So you need to win one time in three: that’s the mark. The bar is how often you would. Hint shows this.' },
       ],
       [
         { head: 'That’s your flush', say: 'The four of hearts makes five: two of yours and three in the middle.', point: [0, 'middle'] },

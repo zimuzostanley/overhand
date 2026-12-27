@@ -19,6 +19,8 @@ export interface Style {
 
 export interface Player {
   readonly name: string;
+  /** The same in a few words, for a list. */
+  readonly short: string;
   /** What they do. What to do about it is for the reader to find. */
   readonly about: string;
   /** What beating them teaches. */
@@ -29,11 +31,11 @@ export interface Player {
 }
 
 export const PLAYERS = {
-  robin: { name: 'Robin', about: 'Robin calls with almost anything and hardly ever folds.', learned: 'When someone won’t fold, bet your good cards and never bluff.', style: { loose: 0.6, bold: 0.2, bluff: 0.02, sticky: 0.42 }, chips: DUEL },
-  noor: { name: 'Noor', about: 'Noor waits for good cards, and hardly ever bets without them.', learned: 'When a careful player bets, they usually have it. Without something strong yourself, let go.', style: { loose: 0.17, bold: 0.6, bluff: 0.02, sticky: -0.05 }, chips: DUEL },
-  kit: { name: 'Kit', about: 'Kit bets and raises all the time, often with nothing.', learned: 'When someone bets with anything, don’t wait for a great hand. Call with a fair one, and let them bluff.', style: { loose: 0.45, bold: 0.95, bluff: 0.75, sticky: 0.02 }, chips: 60 },
-  alex: { name: 'Alex', about: 'Alex likes to see the flop, then gives up without a good hand.', learned: 'When someone gives up easily, bet, even with nothing.', style: { loose: 0.42, bold: 0.35, bluff: 0.05, sticky: -0.24 }, chips: DUEL },
-  sam: { name: 'Sam', about: 'Sam plays good cards, bets them, and mixes in a few bluffs.', learned: 'Against someone solid, think about the price and pick your moments.', style: { loose: 0.26, bold: 0.7, bluff: 0.16, sticky: 0 }, chips: DUEL },
+  robin: { name: 'Robin', short: 'Calls almost anything', about: 'Robin calls with almost anything and hardly ever folds.', learned: 'When someone won’t fold, bet your good cards and never bluff.', style: { loose: 0.6, bold: 0.2, bluff: 0.02, sticky: 0.42 }, chips: DUEL },
+  noor: { name: 'Noor', short: 'Waits for good cards', about: 'Noor waits for good cards, and hardly ever bets without them.', learned: 'When a careful player bets, they usually have it. Without something strong yourself, let go.', style: { loose: 0.17, bold: 0.6, bluff: 0.02, sticky: -0.05 }, chips: DUEL },
+  kit: { name: 'Kit', short: 'Often bets with nothing', about: 'Kit bets and raises all the time, often with nothing.', learned: 'When someone bets with anything, don’t wait for a great hand. Call with a fair one, and let them bluff.', style: { loose: 0.45, bold: 0.95, bluff: 0.75, sticky: 0.02 }, chips: 60 },
+  alex: { name: 'Alex', short: 'Gives up easily', about: 'Alex likes to see the flop, then gives up without a good hand.', learned: 'When someone gives up easily, bet, even with nothing.', style: { loose: 0.42, bold: 0.35, bluff: 0.05, sticky: -0.24 }, chips: DUEL },
+  sam: { name: 'Sam', short: 'Solid, bluffs a little', about: 'Sam plays good cards, bets them, and mixes in a few bluffs.', learned: 'Against someone solid, think about the price and pick your moments.', style: { loose: 0.26, bold: 0.7, bluff: 0.16, sticky: 0 }, chips: DUEL },
 } as const satisfies Record<string, Player>;
 export type PlayerId = keyof typeof PLAYERS;
 
@@ -41,7 +43,7 @@ export type PlayerId = keyof typeof PLAYERS;
 export const STEADY: Style = { loose: 0.26, bold: 0.7, bluff: 0.12, sticky: 0 };
 
 /** Someone real, on their own phone. Nothing's known about how they play. */
-export const FRIEND: Player = { name: 'Friend', about: '', learned: '', style: STEADY, chips: DUEL };
+export const FRIEND: Player = { name: 'Friend', short: '', about: '', learned: '', style: STEADY, chips: DUEL };
 
 /** What the player to act can see, apart from their cards. */
 export interface Spot {

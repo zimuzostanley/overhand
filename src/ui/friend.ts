@@ -15,7 +15,7 @@ import { boardOf, handAt, hands, isYou, keep, YOU, type Round } from './history.
 import { connect, type Connection } from './net.ts';
 import { noteFor } from './notes.ts';
 import { change, settings, type Friendly } from './settings.ts';
-import { acts, buttonBar, details, drawLine, flipRanking, holding, outcome, ranking, runOut, since, sizer, startLine, story, watching, yourTurn } from './table.ts';
+import { acts, buttonBar, details, flipRanking, outcome, ranking, runOut, sizer, watching, yourCards, yourTurn } from './table.ts';
 import { choice, iconButton, iconLink, primary, quiet } from './widgets.ts';
 
 /** Without the ones that look alike. */
@@ -80,7 +80,7 @@ const go = (hash: string) => () => {
 const head = (title: string): Child => h('div', { class: 'page-head settings-head' }, iconLink('back', 'Back', '#today'), h('h1', null, title));
 
 /** One thing said, and one thing to do about it. */
-const notice = (title: string, text: Child, button: Child): Child => h('div', { class: 'page' }, head('Play a friend'), h('div', { class: 'group narrow', role: 'status' }, h('h2', null, title), text, h('div', null, button)));
+const notice = (title: string, text: Child, button: Child): Child => h('div', { class: 'page' }, head('Play with friends'), h('div', { class: 'group narrow', role: 'status' }, h('h2', null, title), text, h('div', null, button)));
 
 /** What to be called. It's kept, so it's only typed once. Enter does what the button does. */
 function naming(name: Signal<string>, done: () => void): Child {
@@ -109,8 +109,7 @@ function create(): Child {
       'div',
       { class: 'group narrow' },
       naming(name, make),
-      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'How many are playing?'), choice('How many are playing?', sizes.map((n) => [n, n] as const), size, (n) => size.set(n))),
-      h('p', { class: 'note' }, () => (size() === '2' ? 'You and one friend, each on your own phone.' : `You and ${Number(size()) - 1} friends, each on your own phone.`)),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Players, including you'), choice('Players, including you', sizes.map((n) => [n, n] as const), size, (n) => size.set(n))),
       h('div', null, primary('Make the game', make, () => !ok())),
     ),
   );
@@ -130,7 +129,6 @@ function lobby(view: () => View, link: Connection, leave: () => void): Child {
     }
     copied.set(await navigator.clipboard.writeText(address).then(() => 'yes' as const, () => 'no' as const));
   };
-  const two = view().size === 2;
   return h(
     'div',
     { class: 'page' },
@@ -142,7 +140,7 @@ function lobby(view: () => View, link: Connection, leave: () => void): Child {
       h(
         'div',
         { class: 'group' },
-        h('p', null, two ? 'Your friend scans this with their phone’s camera. If they’re somewhere else, send them the link.' : 'Your friends scan this with their phone’s camera. If they’re somewhere else, send them the link.'),
+        h('p', null, 'Scan to join'),
         h('div', null, primary(() => (share ? 'Send the link' : copied() === 'yes' ? 'Copied' : 'Copy the link'), () => void send())),
         () => (copied() === 'no' ? h('p', { class: 'link-text' }, address) : null),
         () => {
@@ -150,8 +148,7 @@ function lobby(view: () => View, link: Connection, leave: () => void): Child {
           const left = size - people.length;
           return [
             h('ul', { class: 'guests', role: 'status' }, people.map((p, i) => h('li', null, i ? p.name : `${p.name} (you)`)), Array.from({ length: left }, () => h('li', { class: 'muted' }, 'Waiting…'))),
-            h('p', { class: 'note' }, 'It starts by itself when everyone’s here.'),
-            h('div', { class: 'actions' }, host && people.length > 1 ? quiet('forward', `Start with ${people.length}`, () => link.send({ t: 'start' })) : null, quiet('close', host ? 'Cancel this game' : 'Leave', leave)),
+            h('div', { class: 'actions' }, host && people.length > 1 ? quiet('forward', `Start with ${people.length}`, () => link.send({ t: 'start' })) : null, quiet('close', host ? 'Cancel' : 'Leave', leave)),
           ];
         },
       ),
@@ -178,10 +175,9 @@ function invited({ host, size, started }: Extract<Answer, { t: 'free' }>, join: 
       'div',
       { class: 'group narrow' },
       h('h1', null, `${host} wants to play poker`),
-      h('p', null, started ? 'They’ve already started. You can watch, and play from the next match.' : `${size === 2 ? 'Just the two of you' : `${size} of you`}, with ${stakeFor(size)} chips each. Whoever takes them all wins.`),
+      h('p', null, started ? 'Watch now, play the next match.' : `${stakeFor(size)} chips each. Win them all.`),
       naming(name, go),
       h('div', null, primary(started ? 'Sit down' : 'Deal me in', go, () => joining() || !nameOf(name()))),
-      h('p', { class: 'note' }, 'New to poker? Tap Hint when it’s your turn.'),
     ),
   );
 }
@@ -419,11 +415,11 @@ function table(room: string, link: Connection, leave: () => void): Child {
   const missing = (): Child => {
     if (!away()) return null;
     const people = view().people;
-    if (two()) return [h('p', { role: 'status' }, `${nameOfPlace(1)} is away. The game waits for them.`), longAway() ? h('div', { class: 'actions' }, quiet('close', 'End this game', leave)) : null];
-    if (away().split(',').length === people.length - 1) return h('p', { role: 'status' }, 'Everyone else is away. The game waits for them.');
+    if (two()) return [h('p', { role: 'status' }, `The game waits for ${nameOfPlace(1)}.`), longAway() ? h('div', { class: 'actions' }, quiet('close', 'End this game', leave)) : null];
+    if (away().split(',').length === people.length - 1) return h('p', { role: 'status' }, 'The game waits for the others.');
     const now = hand();
     const holding = now.over ? people.flatMap((p, i) => (gone(i) && others().includes(p) ? [i] : [])) : [view().deal?.who[now.toAct] ?? -1].filter((p) => p > 0 && gone(p));
-    return holding.length ? h('p', { role: 'status' }, `${and(holding.map(nameOfPlace))} ${holding.length > 1 ? 'are' : 'is'} away. The game goes on without them in a moment.`) : null;
+    return holding.length ? h('p', { role: 'status' }, `The game goes on without ${and(holding.map(nameOfPlace))} soon.`) : null;
   };
 
   const over = (r: Round): Child => {
@@ -432,7 +428,7 @@ function table(room: string, link: Connection, leave: () => void): Child {
     const winner = hand().finalStacks().findIndex(Boolean);
     const { people } = view();
     const title = isYou(r, winner) ? (two() ? `You beat ${nameOfPlace(1)}!` : 'You beat everyone!') : `${r.names?.[winner]} has all the chips`;
-    return [h('h2', null, title), h('p', null, `${outcome(r)}. ${lines}`), h('p', { class: 'tally' }, `Matches won: ${people.map((p, i) => `${i ? p.name : 'you'} ${p.won}`).join(', ')}.`)];
+    return [h('h2', null, title), h('p', null, `${outcome(r)}. ${lines}`.trim()), h('p', { class: 'tally' }, people.map((p, i) => `${i ? p.name : 'You'} ${p.won}`).join(', '))];
   };
 
   const panel = (): Child => {
@@ -441,18 +437,17 @@ function table(room: string, link: Connection, leave: () => void): Child {
     const n = dealt();
     if (looking()) return ranking(now, boardOf(r).slice(0, n), look);
     if (n !== undefined) return watching(r, n);
-    const sitting = (): Child => (out() ? h('p', { class: 'muted' }, 'You’re out until the next match. You can watch.') : null);
-    if (now.over) return h('div', { class: 'stack' }, over(r), sitting, () => (!view().people[0]?.ready && !out() && !others().length ? h('p', { class: 'muted', role: 'status' }, two() ? `${nameOfPlace(1)} is ready.` : 'Everyone else is ready.') : null), trouble, missing);
-    const lines = story(r);
-    if (!yours()) return h('div', { class: 'stack' }, h('p', { class: 'story' }, lines.length ? lines.slice(-3).map((l) => h('span', null, l)) : h('span', null, 'New hand.')), h('p', { class: 'muted' }, () => (lost() ? null : `${r.names?.[now.toAct]}’s turn.`)), sitting, trouble, missing);
+    const sitting = (): Child => (out() ? h('p', { class: 'muted' }, 'You’re out until the next match.') : null);
+    if (now.over) return h('div', { class: 'stack' }, over(r), sitting, trouble, missing);
+    if (!yours()) return h('div', { class: 'stack' }, r.watching ? null : yourCards(now), sitting, trouble, missing);
     const j = advice();
-    return h('div', { class: 'stack' }, trouble, since(lines), h('h2', null, `You have ${holding(now)}`), now.board.length ? null : h('p', null, startLine(now, j)), drawLine(now), helper.shown(now) ? helper.chance(now, j) : null, helper.buttons(now, r, j), missing);
+    return h('div', { class: 'stack' }, trouble, yourCards(now), helper.buttons(now, r, j), missing);
   };
 
   const raise = () => {
     const now = hand();
     if (now.minRaise === now.maxRaise) choose(now.maxRaise);
-    else sizing.set(true);
+    else batch(() => { helper.close(); sizing.set(true); });
   };
   const buttons = (): Child => {
     const now = hand();

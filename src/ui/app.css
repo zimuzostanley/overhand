@@ -100,6 +100,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 /* What the coach says */
 .caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); min-height: 26px; }
 .caption strong { font: var(--title); }
+.caption .odds { flex: 0 0 100%; }
 .good { color: var(--good); }
 .bad, .caption .bad { color: var(--bad); }
 .caption span { font: var(--small); color: var(--text-2); }
@@ -140,7 +141,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .card svg { position: absolute; right: 9%; bottom: 7%; width: 52%; fill: currentColor; }
 .card.back { background: var(--card-back); box-shadow: inset 0 0 0 1px var(--card-edge), inset 0 0 0 calc(var(--w) * 0.12) var(--card), inset 0 0 0 calc(var(--w) * 0.12 + 1px) var(--card-edge); }
 .card.space { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--felt-text) 28%, transparent); }
-.card.dim { opacity: 0.42; }
+.card.dim { opacity: 0.62; }
 .card.made { box-shadow: 0 0 0 2px var(--good); }
 .cards { display: inline-flex; gap: calc(var(--s1) * 0.75); }
 
@@ -157,6 +158,7 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .seats5 .felt-top { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); grid-template-areas: 'top2 . top3' 'top1 pot top4'; }
 .seats6 .felt-top { grid-template-areas: 'top1 top2 top3' 'left pot right'; }
 .pot { grid-area: pot; display: grid; justify-items: center; font: var(--small); }
+.pot-text.spent { visibility: hidden; }
 .pot-text { line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .seats2 .pile { width: 56px; }
 .pile { display: block; max-width: 100%; height: auto; overflow: visible; fill: var(--chip); stroke: var(--chip-edge); stroke-width: 0.7; }
@@ -283,9 +285,6 @@ h3 { margin: 0; font: var(--strong); }
 .worked { width: 100%; display: grid; gap: var(--s2); }
 .worked h3:not(:first-child) { margin-top: var(--s3); }
 .meter { flex: 1; height: 8px; border-radius: 2px; background: linear-gradient(var(--accent) 0 0) no-repeat 0 / var(--share) var(--surface); }
-.story { display: grid; }
-.story span { color: var(--text-2); }
-.story span:last-child { color: var(--text); font-weight: 600; }
 .about { padding: var(--s2) var(--s3); border-radius: var(--radius); background: var(--surface); }
 .bar-line { display: flex; align-items: center; justify-content: space-between; }
 
@@ -330,7 +329,6 @@ h3 { margin: 0; font: var(--strong); }
 /* The first line of each side sits level. */
 .choices dt { font-weight: 600; white-space: nowrap; }
 .choices dd { margin: 0; }
-.choices dd span { display: block; color: var(--text-2); }
 .against { height: var(--control); padding: 0 var(--s3); margin-right: auto; border: 0; border-radius: var(--radius); box-shadow: inset 0 0 0 2px var(--bad); background: none; color: var(--bad); font: var(--strong); line-height: 1.15; }
 .actions .against { margin-right: 0; }
 .study-bar .quiet { margin-right: auto; }
@@ -341,7 +339,6 @@ h3 { margin: 0; font: var(--strong); }
 .odds-bar i { display: block; height: 100%; border-radius: var(--radius); background: var(--felt); }
 .odds-bar b { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
 .say-note { padding: 0 0 0 var(--s3); border-left: 3px solid var(--acting); }
-.say-note span { display: block; color: var(--text-2); }
 .words { margin: 0; display: grid; }
 .words > div { padding: var(--s3) 0; border-top: 1px solid var(--line); }
 .words dt { font: var(--strong); }

@@ -44,7 +44,8 @@ describe('which hand wins', () => {
     expect(made('Ts 5d', 'Tc Kh Ks 5h 2c')).toEqual(cards('Ts Tc Kh Ks'));
     expect(made('9s 8d', '7c 6h 5s Ad Ac')).toEqual(cards('9s 8d 7c 6h 5s'));
     expect(made('9s 9d', '9c Ah Kh')).toEqual(cards('9s 9d 9c'));
-    expect(made('As 7d', 'Kc 9h 3s')).toEqual(cards('As'));
+    expect(made('As 7d', 'Kc 9h 3s')).toEqual([]);
+    expect(made('Ah 7h', 'Kh 9h 3s')).toEqual(cards('Ah 7h Kh 9h'));
     expect(made('8s 8d')).toEqual(cards('8s 8d'));
     expect(made('As Kd')).toEqual([]);
   });

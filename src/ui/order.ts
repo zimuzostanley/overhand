@@ -24,8 +24,8 @@ function tidy(cards: readonly Card[]): Card[] {
 }
 
 /** Strongest first, with a line around the cards that make each one. The row you're on, even with only your own two cards, shows them in place of the example. */
-export function orderList(yours?: readonly Card[]): HTMLElement {
+export function orderList(yours?: readonly Card[], rarity = false): HTMLElement {
   const mine = yours && kindOf(score(yours));
-  const row = (cards: readonly Card[]) => cardRow(cards, undefined, 0, makers(cards.slice(0, 2), cards.slice(2)));
-  return h('ol', { class: 'order' }, ROWS.map(([cards, how], kind) => h('li', { 'aria-current': kind === mine ? 'true' : undefined }, h('span', { class: 'order-text' }, h('b', null, KINDS[kind]), h('span', { class: 'note' }, kind === mine ? 'You have this' : how)), row(yours && kind === mine ? tidy(yours) : parse(cards)))).reverse());
+  const row = (cards: readonly Card[], kind: number) => cardRow(cards, undefined, 0, kind ? makers(cards.slice(0, 2), cards.slice(2)) : cards.slice(0, 1));
+  return h('ol', { class: 'order' }, ROWS.map(([cards, how], kind) => h('li', { 'aria-current': kind === mine ? 'true' : undefined }, h('span', { class: 'order-text' }, h('b', null, KINDS[kind]), kind === mine ? h('span', { class: 'note' }, 'You') : rarity ? h('span', { class: 'note' }, how) : null), row(yours && kind === mine ? tidy(yours) : parse(cards), kind))).reverse());
 }

@@ -190,7 +190,7 @@ function look(show: Show): Child {
   if ('pairs' in show) return allPairs();
   if ('couples' in show) return allCouples(show.couples);
   if ('square' in show) return square(show.square);
-  if ('order' in show) return h('div', { class: 'pad' }, orderList());
+  if ('order' in show) return h('div', { class: 'pad' }, orderList(undefined, true));
   if ('dealing' in show) return dealing();
   if ('chart' in show) return chart();
   if ('run' in show) return run();

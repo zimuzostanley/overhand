@@ -1,13 +1,13 @@
 // What the table says and the buttons under it, whoever you're playing.
-import { comboOf, rankName, rankOf, suitOf, type Card } from '../core/cards.ts';
-import { describe, describeTwo, everyones, kicker, kindOf, score } from '../core/evaluate.ts';
-import { actionDone, actionLabel, amounts, chips, wins } from '../core/explain.ts';
+import { comboOf, suitOf, type Card } from '../core/cards.ts';
+import { beats, type Beats } from '../core/count.ts';
+import { brief, describe, describeTwo, everyones, kicker, kindOf, score } from '../core/evaluate.ts';
+import { actionDone, actionLabel, amounts, chips } from '../core/explain.ts';
 import { CALL, FOLD, Hand, type Action } from '../core/hand.ts';
-import { equity, foldsAtATable, type Judgement } from '../core/judge.ts';
+import { equity, foldsAtATable } from '../core/judge.ts';
 import { coming } from '../core/outs.ts';
 import { PREFLOP_RANK } from '../core/strength.ts';
 import { effect, h, type Child, type Signal } from './dom.ts';
-import { wonBy } from './felt.ts';
 import { boardOf, handAt, isYou, known, nameAt, playerAt, YOU, type Round } from './history.ts';
 import { orderList } from './order.ts';
 import { iconButton } from './widgets.ts';
@@ -17,12 +17,8 @@ export function holding(hand: Hand, seat = YOU, board: readonly Card[] = hand.bo
   const hole = hand.hole(seat);
   if (!board.length) return describeTwo(...hole);
   const all = score([...hole, ...board]);
+  if (!kindOf(all)) return board.length < 5 ? 'nothing yet' : 'nothing';
   const text = describe(all);
-  if (kindOf(all) === 0) {
-    // The highest card in the middle belongs to everyone, so it's your own that counts.
-    const mine = rankName(Math.max(...hole.map(rankOf)));
-    return `${board.length < 5 ? 'nothing yet' : 'nothing'}, just ${/^[ae]/.test(mine) ? 'an' : 'a'} ${mine}`;
-  }
   return everyones(all, hole) ? `${text}, but it’s in the middle, so everyone has it` : text;
 }
 
@@ -35,24 +31,41 @@ function suitName(hand: Hand): string {
   return ['spade', 'heart', 'diamond', 'club'][[0, 1, 2, 3].find((s) => all.filter((x) => x === s).length === 4) ?? 0] as string;
 }
 
-/** How two cards compare with every other start. */
-export function startLine(hand: Hand, j: Judgement | undefined): string {
-  const rank = PREFLOP_RANK[comboOf(...hand.hole(YOU))] as number;
-  if (hand.live === 2 && hand.toCall && foldsAtATable(hand)) return 'Too weak to pay a raise for.';
-  if (hand.live > 2) {
-    if (!hand.toCall) return 'It costs nothing to see the next three cards.';
-    if (foldsAtATable(hand)) return rank > 0.5 ? 'Fine one-on-one, but too weak with this many players.' : 'Weak cards.';
-    if (!j) return '\u00a0';
-    return j.best === FOLD ? 'Borderline with this many players.' : 'Good enough to play, even with this many players.';
+/** What you've got, for the top of the panel: a word on your two cards, and then the name of your hand. */
+function heading(now: Hand): string {
+  const { board } = now;
+  const hole = now.hole(YOU);
+  if (!board.length) {
+    const rank = PREFLOP_RANK[comboOf(...hole)] as number;
+    if (now.toAct === YOU && now.toCall && foldsAtATable(now)) return now.live === 2 ? 'Too weak to pay a raise' : rank > 0.5 ? `Too weak for ${now.live} players` : 'Weak cards';
+    return rank > 0.88 ? 'Great cards' : rank > 0.68 ? 'Good cards' : rank > 0.4 ? 'So-so cards' : 'Weak cards';
   }
-  const word = rank > 0.68 ? 'A good start' : rank > 0.4 ? 'So-so' : 'Weak cards';
-  const tenth = Math.round(rank * 10);
-  if (rank > 0.88 && !(hand.size > 2 && hand.toCall && foldsAtATable(hand))) return 'A great start, one of the best there is.';
-  return `${word}: ${tenth <= 0 ? 'about as bad as it gets' : `better than ${Math.min(8, tenth)} in 10 of the cards you could get`}.`;
+  const all = score([...hole, ...board]);
+  if (!kindOf(all)) return board.length < 5 ? 'Nothing yet' : 'Nothing';
+  const text = brief(all);
+  return everyones(all, hole) ? `Everyone has ${text}` : text.replace(/^./, (c) => c.toUpperCase());
 }
 
+/** The one thing most worth knowing about it, counted from the cards alone. */
+function fact(now: Hand): string {
+  if (!now.board.length) {
+    const tenth = Math.min(9, Math.round((PREFLOP_RANK[comboOf(...now.hole(YOU))] as number) * 10));
+    return tenth ? `Better than ${tenth} in 10 hands.` : 'About as bad as it gets.';
+  }
+  const draw = coming(now, YOU);
+  if (draw) return draw.what === 'a flush' ? `Any ${suitName(now)} makes a flush. ${draw.count} left.` : `${draw.count} cards make ${draw.what}.`;
+  const { ways, ahead, level } = beats(now.hole(YOU), now.board) as Beats;
+  if (level > ways / 2) return 'Level with most hands.';
+  if (!ahead) return 'Nothing beats it.';
+  const n = Math.round(((ways - ahead - level) / ways) * 10);
+  return n <= 0 ? 'Almost every hand beats it.' : n >= 10 ? 'Beats almost every hand.' : `Beats ${n} in 10 hands.`;
+}
+
+/** Your cards in two short lines, the same whoever's turn it is. */
+export const yourCards = (now: Hand): Child => (now.folded[YOU] ? null : [h('h2', null, heading(now)), h('p', null, fact(now))]);
+
 /** The hand told back, a line for each thing that happened. */
-export function story(r: Round): string[] {
+function story(r: Round): string[] {
   const hand = new Hand(r.start);
   const lines: string[] = [];
   for (const a of r.actions) {
@@ -71,26 +84,26 @@ export function outcome(r: Round): string {
   const main = hand.pots(scores)[0]?.winners ?? [];
   const w = main[0] as number;
   const name = (i: number) => nameAt(r, i);
-  const withWhat = scores ? ` with ${describe(scores[w] as number)}` : hand.size > 2 ? '. Everyone else folded' : `. ${name(hand.folded[0] ? 0 : 1)} folded`;
+  // Two flushes need telling apart, and one doesn't.
+  const alike = scores?.some((x, i) => x >= 0 && !main.includes(i) && kindOf(x) === kindOf(scores[w] as number));
+  const withWhat = scores ? ` with ${(alike ? describe : brief)(scores[w] as number)}` : hand.size > 2 ? '. Everyone else folded' : `. ${name(hand.folded[0] ? 0 : 1)} folded`;
   if (main.length > 1) return `${main.map(name).join(' and ')} share the pot${withWhat}`;
-  return `${name(w)} ${isYou(r, w) ? 'win' : 'wins'} ${wonBy(hand, w)}${withWhat}`;
+  return `${name(w)} ${isYou(r, w) ? 'win' : 'wins'}${withWhat}`;
 }
 
-/** What the losers held, which side card settled it, and any side pot. */
+/** Which side card settled it, and any side pot. What everyone held is on their seat. */
 export function details(r: Round): string[] {
   const hand = handAt(r);
   if (!hand.showdown) return [];
   const scores = hand.scores();
-  const pots = hand.pots(scores);
+  const [main, ...side] = hand.pots(scores);
   const name = (i: number) => nameAt(r, i);
-  const [main, ...side] = pots;
-  const best = scores[main?.winners[0] as number] as number;
+  const top = main?.winners[0] as number;
   const out = scores.flatMap((s, i) => {
-    if (s < 0 || main?.winners.includes(i)) return [];
-    const by = kicker(best, s);
-    return [by ? `${name(i)} had the same, but ${isYou(r, main?.winners[0] as number) ? 'your' : `${name(main?.winners[0] as number)}’s`} ${by} wins.` : `${name(i)} had ${kindOf(s) ? describe(s) : `nothing, just ${describe(s)}`}.`];
+    const by = s < 0 || main?.winners.includes(i) ? undefined : kicker(scores[top] as number, s);
+    return by ? [`${name(i)} had the same, but ${isYou(r, top) ? 'your' : `${name(top)}’s`} ${by} wins.`] : [];
   });
-  for (const p of side) out.push(`${p.winners.map(name).join(' and ')} also won ${p.amount} in a side pot, from bets that players with fewer chips couldn’t match.`);
+  for (const p of side) out.push(`${p.winners.map(name).join(' and ')} won ${p.amount} on the side, from bets that shorter stacks couldn’t match.`);
   return out;
 }
 
@@ -99,25 +112,20 @@ export function sizer(hand: Hand, done: (a: Action) => void, back: () => void, d
   return h('div', { class: 'acts sizer' }, iconButton('back', 'Back', back), amounts(hand).map(([name, n]) => h('button', { type: 'button', class: 'act', disabled, onclick: () => done(n) }, h('b', null, name), h('small', null, hand.high ? `to ${n}` : chips(n)))));
 }
 
-const chanceNow = (now: Hand, board: readonly Card[]): Child => {
-  const holes = now.stacks.flatMap((_, i) => (now.folded[i] ? [] : [now.hole(i)]));
-  const x = equity(holes, board);
-  return h('div', { class: 'odds' }, h('div', { class: 'odds-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${x * 100}%` })), h('p', null, x === 0 ? 'Nothing can save you now.' : x === 1 ? 'You can’t lose from here.' : `From here, you ${wins(x)}.`));
-};
-
-/** Everyone's all in: what each has as the cards come. */
+/** Everyone's all in: your chance as the cards come. What each has is on their seat. */
 export function watching(r: Round, n: number): Child {
   const now = handAt(r);
-  const board = boardOf(r).slice(0, n);
-  return h('div', { class: 'stack' }, h('h2', null, 'All in. Cards up!'), now.stacks.map((_, i) => (now.folded[i] ? null : h('p', null, `${nameAt(r, i)} ${isYou(r, i) ? 'have' : 'has'} ${holding(now, i, board)}.`))), now.folded[YOU] || r.watching ? null : chanceNow(now, board));
+  if (now.folded[YOU] || r.watching) return h('h2', null, 'All in');
+  const x = equity(now.stacks.flatMap((_, i) => (now.folded[i] ? [] : [now.hole(i)])), boardOf(r).slice(0, n));
+  const tenths = Math.round(x * 10);
+  const says = x === 0 ? 'Nothing can save you now' : x === 1 ? 'You can’t lose from here' : tenths <= 0 ? 'You almost never win from here' : tenths >= 10 ? 'You almost always win from here' : `You win ${tenths} in 10 from here`;
+  return h('div', { class: 'stack' }, h('h2', null, says), h('div', { class: 'odds-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${x * 100}%` })));
 }
 
 /** What beats what, with your row marked. */
 export function ranking(now: Hand, board: readonly Card[], close: () => void): Child {
   const yours = now.folded[YOU] || !known(now, YOU) ? undefined : [...now.hole(YOU), ...board];
-  const all = yours && score(yours);
-  const where = all === undefined ? null : kindOf(all) ? `You have ${describe(all)}.` : `You don’t have a pair${board.length < 5 ? ' yet' : ''}, so you’re on the bottom row.`;
-  return h('div', { class: 'stack' }, h('div', { class: 'bar-line' }, h('h2', null, 'What beats what'), iconButton('close', 'Close', close)), where && h('p', null, where), orderList(yours));
+  return h('div', { class: 'stack' }, h('div', { class: 'bar-line' }, h('h2', null, 'What beats what'), iconButton('close', 'Close', close)), h('p', { class: 'note' }, 'Strongest first'), orderList(yours));
 }
 
 /** Opens or shuts that list, with your row in view. */
@@ -135,20 +143,8 @@ export function acts(now: Hand, disabled: () => boolean, choose: (a: Action) => 
     { class: 'acts' },
     now.toCall ? button('Fold', 'give up', () => choose(FOLD)) : null,
     button(actionLabel(now, CALL), now.toCall ? 'stay in' : 'free', () => choose(CALL)),
-    now.canRaise ? button(now.high ? 'Raise' : 'Bet', now.high ? 'bet more' : 'make them pay', raise) : null,
+    now.canRaise ? button(now.high ? 'Raise' : 'Bet', now.high ? 'bet more' : 'put chips in', raise) : null,
   );
-}
-
-/** One more card makes something big. */
-export function drawLine(now: Hand): Child {
-  const draw = coming(now, YOU);
-  return draw ? h('p', null, draw.what === 'a flush' ? `One more ${suitName(now)} makes you a flush, and ${draw.count} are still out there.` : `${draw.count} cards would make you ${draw.what}.`) : null;
-}
-
-/** What costs something to know, since your last choice. Folds, checks and new cards are plain to see on the table. */
-export function since(lines: readonly string[]): Child {
-  const news = lines.slice(lines.findLastIndex((l) => l.startsWith('You ')) + 1).filter((l) => !/ (folds|checks|dealt)$/.test(l));
-  return news.length ? h('p', { class: 'muted' }, `${news.join('. ')}.`) : null;
 }
 
 /** For screen readers: what happened, and what you have to choose about. */
