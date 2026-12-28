@@ -53,7 +53,7 @@ export function helpers({ sizing, note }: { readonly sizing: () => boolean; read
         // The answer is longer than the wait for it was, so it may need bringing into view.
         if (early) showAnswer();
         early = false;
-        const answer = h('strong', { class: 'good' }, actionLabel(now, j.best));
+        const answer = h('p', { class: 'best' }, h('span', null, 'Best move'), h('strong', { class: 'good' }, actionLabel(now, j.best)));
         return [h('div', { class: 'hint answer' }, reasoning(now, j, facing(r, now), answer), how()), working() ? counting(now) : null];
       };
       const help = (): Child => [explained(now, rival, sizing() ? amountsMean : choices), note() ? h('p', { class: 'say-note' }, note()?.text) : null];

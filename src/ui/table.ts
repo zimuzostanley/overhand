@@ -47,22 +47,19 @@ function heading(now: Hand): string {
 }
 
 /** The one thing most worth knowing about it, counted from the cards alone. */
-function fact(now: Hand): string {
-  if (!now.board.length) {
-    const tenth = Math.min(9, Math.round((PREFLOP_RANK[comboOf(...now.hole(YOU))] as number) * 10));
-    return tenth ? `Better than ${tenth} in 10 hands.` : 'About as bad as it gets.';
-  }
+function fact(now: Hand): string | undefined {
+  if (!now.board.length) return undefined;
   const draw = coming(now, YOU);
   if (draw) return draw.what === 'a flush' ? `Any ${suitName(now)} makes a flush. ${draw.count} left.` : `${draw.count} cards make ${draw.what}.`;
   const { ways, ahead, level } = beats(now.hole(YOU), now.board) as Beats;
   if (level > ways / 2) return 'Level with most hands.';
   if (!ahead) return 'Nothing beats it.';
-  const n = Math.round(((ways - ahead - level) / ways) * 10);
-  return n <= 0 ? 'Almost every hand beats it.' : n >= 10 ? 'Beats almost every hand.' : `Beats ${n} in 10 hands.`;
+  const good = (ways - ahead - level) / ways;
+  return good < 0.05 ? 'Almost every hand beats it.' : good > 0.95 ? 'Beats almost every hand.' : good >= 0.6 ? 'Better than most hands.' : good > 0.4 ? 'About average.' : 'Worse than most hands.';
 }
 
 /** Your cards in two short lines, the same whoever's turn it is. */
-export const yourCards = (now: Hand): Child => (now.folded[YOU] ? null : [h('h2', null, heading(now)), h('p', null, fact(now))]);
+export const yourCards = (now: Hand): Child => (now.folded[YOU] ? null : [h('h2', null, heading(now)), fact(now) ? h('p', null, fact(now)) : null]);
 
 /** The hand told back, a line for each thing that happened. */
 function story(r: Round): string[] {
@@ -109,7 +106,7 @@ export function details(r: Round): string[] {
 
 /** How much to bet, in place of the three buttons. Tapping one bets it. */
 export function sizer(hand: Hand, done: (a: Action) => void, back: () => void, disabled: () => boolean = () => false): Child {
-  return h('div', { class: 'acts sizer' }, iconButton('back', 'Back', back), amounts(hand).map(([name, n]) => h('button', { type: 'button', class: 'act', disabled, onclick: () => done(n) }, h('b', null, name), h('small', null, hand.high ? `to ${n}` : chips(n)))));
+  return h('div', { class: 'acts sizer' }, iconButton('back', 'Back', back), amounts(hand).map(([name, n]) => h('button', { type: 'button', class: 'act', disabled, onclick: () => done(n) }, h('b', null, name), h('small', null, hand.high ? `${n} in total` : chips(n)))));
 }
 
 /** Everyone's all in: your chance as the cards come. What each has is on their seat. */

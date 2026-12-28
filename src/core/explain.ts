@@ -151,41 +151,42 @@ export function reasons(hand: Hand, j: Judgement, { rival, guess = false, taken 
   if (many) return many;
   const chance = Math.round(j.chance * 10);
   const waiting = chasing(hand, j);
-  const thoughts: Thought[] = [['Your chance', `${tenths(j.chance)}${waiting ? ', mostly from new cards' : ''}`]];
+  const thoughts: Thought[] = [['You win', waiting ? `${tenths(j.chance)}, mostly from new cards` : `about ${tenths(j.chance)}`.replace('about almost', 'almost')]];
   const bar = { fill: j.chance, held: waiting ? (j.held as number) : j.chance, thoughts };
   if (v?.oversized) {
     const risk = (action: Action): string => (action === FOLD || (action === CALL && !j.toCall) ? 'risk nothing' : `risk ${action === CALL ? j.toCall : action - j.already} to win ${j.pot}`);
     thoughts.push(['Your bet', risk(v.taken.action)], ['Instead', risk(v.best.action)]);
     return bar;
   }
-  const mark = j.toCall ? needed(hand, j) : undefined;
+  const mark = j.toCall ? j.price : undefined;
   if (mark !== undefined) {
     const n = Math.round(mark * 10);
-    const why = mark - j.price >= 0.07 && (j.again ?? 1) >= 0.3 ? `, ${rival ?? 'someone'} may bet again` : j.price - mark >= 0.07 && coming(hand, hand.toAct) ? ', hitting it wins more' : '';
-    thoughts.push(['To call', `${n === chance ? (j.chance >= mark ? 'just enough' : 'not quite enough') : n <= 0 ? 'need very little' : n >= 10 ? 'need to win every time' : `need ${tenths(mark)}`}${why}`]);
+    const pays = j.chance >= mark;
+    thoughts.push(['To call', n === chance ? (pays ? 'that’s just enough' : 'that’s not quite enough') : pays ? (n <= 0 ? 'you need very little' : `${tenths(mark)} is enough`) : `you need ${tenths(mark)}`]);
+    // The price is only for now. What comes later can turn it round, and then that's the reason.
+    const real = needed(hand, j);
+    if (pays && j.chance < real) thoughts.push(['But', (j.again ?? 1) >= 0.3 ? `${rival ?? 'someone'} may bet again, costing more` : 'later bets will cost you more']);
+    else if (!pays && j.chance >= real) thoughts.push(['But', coming(hand, hand.toAct) ? 'if your card comes, you win more' : 'you can win more later']);
   }
   // The bet worth talking about: yours, the coach's, or else the likeliest to work.
   const bets = j.options.filter((o) => o.action > 0);
   const bet = bets.find((o) => o.action === taken) ?? bets.find((o) => o.action === j.best) ?? (j.toCall ? undefined : bets.sort((a, b) => b.worth - a.worth)[0]);
-  if (bet && (!j.toCall || taken === undefined || taken > 0 || j.best > 0)) thoughts.push([hand.high ? 'If you raise' : 'If you bet', betting(j, bet, guess ? 'a careful player' : rival ?? 'everyone', taken)]);
+  if (bet && (!j.toCall || taken === undefined || taken > 0 || j.best > 0)) thoughts.push([hand.high ? 'If you raise' : 'If you bet', betting(j, bet, guess ? 'a careful player' : rival ?? 'everyone')]);
   return mark === undefined ? bar : { ...bar, mark };
 }
 
 /** With a weak hand a bet is about whether they fold, and with a strong one about what happens when they don't. */
-function betting(j: Judgement, bet: Option, who: string, taken: Action | undefined): string {
+function betting(j: Judgement, bet: Option, who: string): string {
   const { folds = 0, called = 0 } = bet;
-  const need = pays(j, bet.action);
-  const [often, enough] = [Math.round(folds * 10), Math.max(1, Math.round(need * 10))];
+  const enough = folds > pays(j, bet.action);
   const chosen = bet.action === j.best;
-  const does = often ? `${who} folds ${tenths(folds)}` : who === 'everyone' ? 'someone nearly always calls' : `${who} hardly ever folds`;
   if (strong(bet)) {
-    if (!chosen && !j.toCall && taken !== bet.action) return 'hardly wins more than checking';
-    return called < 0.5 ? 'fewer players stay to beat you' : `you win ${tenths(called)} when called`;
+    if (!chosen) return 'it hardly wins more';
+    return called < 0.5 ? 'fewer players stay to beat you' : 'you win more chips';
   }
-  if (!chosen && !often) return does;
-  if (chosen && folds <= need) return `${does}, and new cards can help`;
-  if (!chosen && often >= enough) return `you win ${tenths(called)} when called`;
-  return often === enough ? `${does}, just enough` : `${does}, need ${enough}`;
+  if (enough) return chosen ? `${who} ${folds >= 0.5 ? 'usually folds' : 'folds often enough'}` : 'you usually lose if called';
+  if (chosen) return folds >= 0.25 ? `${who} may fold, or new cards help` : 'new cards can help you win';
+  return who === 'everyone' ? 'someone usually calls' : folds < 0.05 ? `${who} hardly ever folds` : `${who} doesn’t fold often enough`;
 }
 
 /** How a choice went, in two or three words. The reasons are in the hint, and in Hands. */

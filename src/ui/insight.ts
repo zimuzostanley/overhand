@@ -8,7 +8,7 @@ import { deckGrid } from './cards.ts';
 import { h, type Child } from './dom.ts';
 import { YOU } from './history.ts';
 
-/** Why a choice is right, drawn. A lighter part of the bar is waiting for a card, and the mark is how full it needs to be. The answer goes last, if it's wanted. */
+/** Why a choice is right, drawn. A lighter part of the bar is waiting for a card, and the mark is how full it needs to be. What to do goes first, if it's wanted. */
 export function reasoning(hand: Hand, j: Judgement, about: Parameters<typeof reasons>[2], answer?: Child): HTMLElement {
   const { fill, held, mark, thoughts } = reasons(hand, j, about);
   const [first, ...rest] = thoughts.map(([name, says]) => h('div', null, h('dt', null, name), h('dd', null, says)));
@@ -19,7 +19,7 @@ export function reasoning(hand: Hand, j: Judgement, about: Parameters<typeof rea
     h('i', { class: 'later', style: `width:${(fill - held) * 100}%` }),
     mark === undefined ? null : h('b', { style: `left:${mark * 100}%` }),
   );
-  return h('div', { class: 'weigh' }, h('dl', null, first), bar, h('dl', null, rest), answer);
+  return h('div', { class: 'weigh' }, answer, h('dl', null, first), bar, h('dl', null, rest));
 }
 
 /** The sum anyone can do in their head, when it comes out close enough to be worth knowing. */

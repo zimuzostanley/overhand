@@ -19,6 +19,15 @@ const insist = async (page: Page) => {
   await anyway(page).click();
 };
 const anyway = (page: Page) => page.getByRole('button', { name: /anyway$/ });
+/** Plays on to a turn with a raise in it, clear of the tap that dealt it. */
+async function canRaise(page: Page): Promise<void> {
+  while (!(await acts(page).filter({ hasText: /Raise|Bet/ }).count())) {
+    await playOut(page);
+    await next(page).click();
+    await acts(page).first().waitFor();
+  }
+  await page.waitForTimeout(350);
+}
 /** Skips the warm-up: as if Robin had been played before. */
 async function known(page: Page, extra: object = {}): Promise<void> {
   await page.goto('/');
@@ -119,8 +128,8 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await steps('Nothing here matches', 'You could bet anyway');
   await act(/^Bet/);
   await bet(page);
-  await expect(page.getByRole('heading', { name: 'Check instead?' })).toBeVisible();
-  await expect(page.getByText(/^Robin (hardly ever folds|folds \d in 10, need \d)/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Better: check' })).toBeVisible();
+  await expect(page.getByText(/^Robin (hardly ever folds|doesn’t fold often enough)/)).toBeVisible();
   await page.waitForTimeout(350);
   await page.getByRole('button', { name: 'Choose again' }).click();
   await act(/^Check/);
@@ -244,7 +253,7 @@ test('a finished hand stays finished, and is only kept once', async ({ page }) =
 test('raising: pick a size, change your mind, then bet it', async ({ page }) => {
   await known(page, { coach: 'off' });
   await myTurn(page, '#match-kit');
-  while (!(await acts(page).filter({ hasText: /Raise|Bet/ }).count())) await playOut(page).then(() => next(page).click()).then(() => acts(page).first().waitFor());
+  await canRaise(page);
   await acts(page).filter({ hasText: /Raise|Bet/ }).click();
   await expect(page.locator('.sizer .act')).not.toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -393,9 +402,7 @@ test('cards that were never dealt stay hidden', async ({ page }) => {
 test('a double tap never plays a choice you didn’t see', async ({ page }) => {
   await known(page, { coach: 'off' });
   await myTurn(page, '#match-kit');
-  while (!(await acts(page).filter({ hasText: /Raise|Bet/ }).count())) await playOut(page).then(() => next(page).click()).then(() => acts(page).first().waitFor());
-  // Clear of the tap that dealt this hand.
-  await page.waitForTimeout(350);
+  await canRaise(page);
   const before = await page.locator('.seat.you .seat-chips').textContent();
   const box = (await acts(page).filter({ hasText: /Raise|Bet/ }).boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
@@ -540,8 +547,7 @@ async function explained(page: Page): Promise<void> {
   });
   expect(wide).toBe(false);
   const answer = (await page.locator('.hint .good').textContent())!;
-  if (mark !== undefined && answer.startsWith('Call')) expect(fill, says).toBeGreaterThanOrEqual(mark - 0.01);
-  if (mark !== undefined && answer.startsWith('Fold')) expect(fill, says).toBeLessThanOrEqual(mark + 0.01);
+  if (mark !== undefined && (answer.startsWith('Call') ? fill < mark - 0.01 : answer.startsWith('Fold') && fill > mark + 0.01)) expect(says).toContain('But');
 }
 
 for (const where of ['match-robin', 'match-noor', 'match-kit', 'match-alex', 'match-sam', 'table']) {
@@ -562,6 +568,15 @@ for (const where of ['match-robin', 'match-noor', 'match-kit', 'match-alex', 'ma
     expect(hints).toBe(7);
   });
 }
+
+test('a raise says it is the total, and fits a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await known(page, { coach: 'off', seats: '6' });
+  await myTurn(page, '#table');
+  await acts(page).filter({ hasText: /^Raise/ }).click();
+  await expect(page.locator('.sizer .act').first()).toContainText(/\d+ in total$/);
+  expect(await page.locator('.sizer .act').evaluateAll((all) => all.every((b) => b.scrollWidth <= b.clientWidth))).toBe(true);
+});
 
 test('betting far too much is stopped with what it risks and what it could win', async ({ page }) => {
   const round = { id: 'big', players: ['noor'], start: { stacks: [40, 40], button: 1, cards: [29, 2, 45, 34, 48, 26, 15, 9, 20] }, actions: [0, 0] };

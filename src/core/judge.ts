@@ -376,9 +376,11 @@ export function verdict(j: Judgement, action: Action): Verdict {
   const bluff = top.action > 0 && !strong(top);
   const plain = j.options.filter((o) => o.action <= 0).reduce((a, b) => (b.worth > a.worth ? b : a));
   const fair = bluff && taken.action <= 0 ? plain : top;
+  // What later bets will cost is rough, so when the price alone says call, it's advised against but never stopped.
+  const cheap = taken.action === CALL && j.toCall > 0 && fair.action === FOLD && !j.loose && j.chance >= j.price;
   let wrong = false;
   if (taken.action > 0) wrong = !ahead && top.action <= 0 && clearly(behind(top));
-  else if (fair !== taken) {
+  else if (fair !== taken && !cheap) {
     // Paying far too much is wrong however the cards might fall. Checking a good hand has to cost something real.
     const dear = taken.action === CALL && j.toCall > 0 && fair.action === FOLD && !j.loose && j.chance < j.price - 0.08 && behind(fair) > least;
     wrong = dear || clearly(behind(fair), taken.action === CALL && !j.toCall ? Math.max(2, least) : least);

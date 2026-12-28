@@ -78,7 +78,7 @@ describe('the coach', () => {
             const { fill, held, mark, thoughts } = reasons(hand, j, { ...about, taken });
             const all = thoughts.map((t) => t.join(': ')).join(' / ');
             asked++;
-            expect(thoughts.length, all).toBeLessThanOrEqual(3);
+            expect(thoughts.length, all).toBeLessThanOrEqual(4);
             expect(thoughts.length + (mark === undefined ? 0 : 1), `more than one thing to go on: ${all}`).toBeGreaterThanOrEqual(2);
             expect(all).toMatch(/\d|almost/);
             expect(all).not.toMatch(/NaN|undefined/);
@@ -89,8 +89,8 @@ describe('the coach', () => {
             for (const x of [fill, held, mark ?? 0]) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(1 + 1e-9); }
             expect(held).toBeLessThanOrEqual(fill + 1e-9);
             if (taken !== undefined || mark === undefined) continue;
-            if (j.best === CALL) expect(fill, all).toBeGreaterThanOrEqual(mark - 1e-6);
-            if (j.best === FOLD) expect(fill, all).toBeLessThanOrEqual(mark + 1e-6);
+            // When the bar says one thing and the advice another, it has to say why.
+            if (j.best === CALL && fill < mark || j.best === FOLD && fill >= mark) expect(all).toMatch(/But: /);
           }
           if (hand.toCall && best.action > 0 && !strong(best) && hand.board.length) {
             // Raising with nothing has to pay for itself, and isn't tried on a friend.
@@ -290,13 +290,13 @@ describe('the coach', () => {
     const question = { start: { stacks: [60, 60], button: 1, cards: parse('Qs 6d Td Jc 8h 2d Ah 5c 7s') }, actions: [CALL, CALL, CALL, 3], styles: [undefined, PLAYERS.kit.style] };
     const [j, hand] = [judge(question), replay(question.start, question.actions)];
     expect(j.best).toBeGreaterThan(0);
-    expect(reasons(hand, j, { rival: 'Kit' }).thoughts.map(([about]) => about)).toEqual(['Your chance', 'To call', 'If you raise']);
-    expect(reasons(hand, j, { rival: 'Kit' }).thoughts[2]![1]).toMatch(/^Kit folds \d in 10, need \d$/);
+    expect(reasons(hand, j, { rival: 'Kit' }).thoughts.map(([about]) => about)).toEqual(['You win', 'To call', 'But', 'If you raise']);
+    expect(reasons(hand, j, { rival: 'Kit' }).thoughts[3]![1]).toMatch(/^Kit (usually folds|folds often enough)$/);
     expect(judge({ ...question, guess: true }).best).toBeLessThanOrEqual(CALL);
     // At the big table it's how good your two cards are that counts.
     const six = { start: { stacks: Array.from({ length: 6 }, () => 200), button: 3, cards: [...parse('7s 2d'), ...without(parse('7s 2d')).slice(0, 15)] }, actions: [], styles: [undefined, ...Object.values(PLAYERS).map((p) => p.style)] };
     expect(reasons(replay(six.start, []), judge(six)).thoughts).toEqual([['Your cards', expect.stringMatching(/^beat /)], ['6 players', expect.stringMatching(/^need to beat \d in 10$/)]]);
     // Nobody knows how a friend plays, and the hint doesn't pretend to.
-    expect(reasons(hand, j, { rival: 'Ann', guess: true }).thoughts[2]![1]).toMatch(/^a careful player folds/);
+    expect(reasons(hand, j, { rival: 'Ann', guess: true }).thoughts[3]![1]).toMatch(/^a careful player (usually folds|folds often enough|may fold)/);
   });
 });

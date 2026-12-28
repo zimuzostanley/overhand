@@ -339,7 +339,9 @@ h3 { margin: 0; font: var(--strong); }
 .weigh dl > div { display: contents; }
 .weigh dt { color: var(--text-2); white-space: nowrap; }
 .weigh dd { margin: 0; }
-.weigh > strong, .hint > strong { font: var(--title); }
+.best { margin: 0; display: grid; }
+.best span { color: var(--text-2); }
+.best strong { font: var(--title); }
 .odds-bar { position: relative; display: flex; width: 100%; height: 18px; margin: var(--s1) 0; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .odds-bar i { display: block; height: 100%; border-radius: var(--radius); background: var(--felt); }
 .odds-bar .later { background: var(--fill); }

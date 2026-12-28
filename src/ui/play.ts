@@ -359,7 +359,7 @@ export function playScreen(who?: PlayerId): Child {
       return h(
         'div',
         { class: 'stack', role: 'alert' },
-        h('h2', null, `${actionLabel(now, best.action).replace(/,.*/, '')} instead?`),
+        h('h2', null, `Better: ${actionLabel(now, best.action).replace(/,.*/, '').toLowerCase()}`),
         reasoning(now, bad.j, { ...facing(r, now), taken: bad.action }),
       );
     }
