@@ -1,7 +1,7 @@
 // The coach's view, drawn: how often you win beside how often you need to, and
 // what anyone can count for themselves.
 import { beats, helps, type Helps } from '../core/count.ts';
-import { chasing, percent, weigh } from '../core/explain.ts';
+import { chasing, percent, priced, weigh } from '../core/explain.ts';
 import type { Hand } from '../core/hand.ts';
 import { needed, type Judgement } from '../core/judge.ts';
 import { deckGrid } from './cards.ts';
@@ -23,7 +23,7 @@ function chanceBar(hand: Hand, j: Judgement, need: number | undefined): HTMLElem
 /** What to weigh, in order, with the answer last if it's wanted. */
 export function reasoning(hand: Hand, j: Judgement, about: Parameters<typeof weigh>[2], answer?: Child): HTMLElement {
   const [chance, ...rest] = weigh(hand, j, about).map(([name, says]) => h('div', null, h('dt', null, name), h('dd', null, says)));
-  return h('div', { class: 'weigh' }, h('dl', null, chance), chanceBar(hand, j, j.toCall ? needed(hand, j) : undefined), h('dl', null, rest), answer);
+  return h('div', { class: 'weigh' }, h('dl', null, chance), chanceBar(hand, j, priced(hand) ? needed(hand, j) : undefined), h('dl', null, rest), answer);
 }
 
 /** The sum anyone can do in their head, when it comes out close enough to be worth knowing. */

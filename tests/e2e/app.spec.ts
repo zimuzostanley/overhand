@@ -521,6 +521,19 @@ test('a hint asked for early is all in view when it comes, even on a small phone
   await expect.poll(() => page.evaluate(() => document.querySelector('.hint .good')!.getBoundingClientRect().bottom <= document.querySelector('.study-bar')!.getBoundingClientRect().top + 1)).toBe(true);
 });
 
+test('before the shared cards come, a raise is explained with numbers too', async ({ page }) => {
+  // Nine-seven, first to act against Noor.
+  const round = { id: 'open', players: ['noor'], start: { stacks: [40, 40], button: 0, cards: [29, 22, 44, 41, 0, 5, 10, 15, 20] }, actions: [] };
+  await known(page, { coach: 'off', matches: { robin: { won: 0, lost: 1 }, noor: { won: 0, lost: 1, session: { players: ['noor'], button: 0, count: 3, bought: 0, round } } } });
+  await page.goto('/#match-noor');
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(page.locator('.hint .good')).toHaveText(/^Raise/);
+  await expect(page.locator('.hint .odds-bar')).toBeVisible();
+  // What a call costs says little this early, so there's no mark for it.
+  await expect(page.locator('.hint .odds-bar b')).toHaveCount(0);
+  await expect(page.locator('.hint')).toContainText(/If you raise(Noor folds \d in 10|you win \d in 10 when called)/);
+});
+
 test('words are explained only when asked, and the explanation can be put away', async ({ page }) => {
   await known(page, { coach: 'off', told: ['blinds'] });
   await myTurn(page);

@@ -105,6 +105,9 @@ const tenths = (x: number): string => {
   return n <= 0 ? 'almost never' : n >= 10 ? 'almost always' : `${n} in 10`;
 };
 
+/** Whether what a call costs is worth comparing with your chance. Before the flop it misleads, unless it's for everything. */
+export const priced = (hand: Hand): boolean => hand.toCall > 0 && (hand.board.length > 0 || hand.toCall === hand.stacks[hand.toAct]);
+
 /** Whether you're mostly hoping, and not ahead. */
 export const chasing = (hand: Hand, j: Judgement): boolean => j.held !== undefined && hand.street < RIVER && j.chance >= 0.15 && j.chance - j.held > j.held;
 
@@ -119,7 +122,7 @@ export type Thought = readonly [about: string, says: string];
 export function weigh(hand: Hand, j: Judgement, { rival, guess = false, taken }: { readonly rival?: string | undefined; readonly guess?: boolean; readonly taken?: Action | undefined } = {}): readonly Thought[] {
   const chance = Math.round(j.chance * 10);
   const out: Thought[] = [['Your chance', `${tenths(j.chance)}${chasing(hand, j) ? ', mostly from new cards' : ''}`]];
-  if (j.toCall) {
+  if (priced(hand)) {
     const need = needed(hand, j);
     const n = Math.round(need * 10);
     const close = n === chance;

@@ -361,7 +361,7 @@ export function playScreen(who?: PlayerId): Child {
         'div',
         { class: 'stack', role: 'alert' },
         h('h2', null, `${actionLabel(now, best.action).replace(/,.*/, '')} instead?`),
-        weighable(now) && !oversized ? reasoning(now, bad.j, { ...facing(r), taken: bad.action }) : h('p', null, why),
+        weighable(now, bad.j) && !oversized ? reasoning(now, bad.j, { ...facing(r), taken: bad.action }) : h('p', null, why),
       );
     }
     const j = advice();

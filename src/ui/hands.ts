@@ -95,7 +95,7 @@ export function reviewScreen(id: string): Child {
       { class: 'stack', 'aria-live': 'polite' },
       h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : v.cost > 1 ? 'not the best' : 'as good as any')),
       h('p', { class: 'muted' }, `You had ${holding(hand)}.`),
-      weighable(hand) ? [reasoning(hand, j, { ...facing(p), taken: action }), other ? h('p', null, other.trim()) : null] : h('p', null, why),
+      weighable(hand, j) ? [reasoning(hand, j, { ...facing(p), taken: action }), other ? h('p', null, other.trim()) : null] : h('p', null, why),
       lesson ? h('p', { class: 'note' }, 'Lesson: ', h('a', { href: `#lesson-${lesson.id}` }, lesson.title)) : null,
     );
   };
