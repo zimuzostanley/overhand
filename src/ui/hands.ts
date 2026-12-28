@@ -1,5 +1,5 @@
 // Hands you've played, and going back over one.
-import { actionDone, actionLabel, because, doing, HABITS } from '../core/explain.ts';
+import { actionDone, actionLabel, doing, HABITS } from '../core/explain.ts';
 import type { Action } from '../core/hand.ts';
 import { verdict, type Judgement } from '../core/judge.ts';
 import { stayAwake } from './awake.ts';
@@ -8,7 +8,7 @@ import { computed, h, onCleanup, signal, untracked, type Child } from './dom.ts'
 import { felt } from './felt.ts';
 import { cardsOf, handAt, hands, keep, known, mistakesIn, playerAt, titleOf, worthListing, YOU, type Played } from './history.ts';
 import { reasoning } from './insight.ts';
-import { facing, weighable } from './help.ts';
+import { facing } from './help.ts';
 import { LESSONS } from '../core/lessons.ts';
 import { details, holding, outcome, priceLine } from './table.ts';
 import { iconButton, iconLink, primary, quiet, row, showAnswer } from './widgets.ts';
@@ -87,15 +87,15 @@ export function reviewScreen(id: string): Child {
     }
     const v = verdict(j, action);
     const m = mistakes[which()];
-    const other = !v.mistake && v.best.action !== action ? `${doing(hand, v.best.action)} was ${v.cost > 1 ? 'better' : 'just as good'}. ` : '';
-    const why = `${other}${because(hand, j, p.players.length === 1 ? playerAt(p, 1).name : undefined, v.mistake ? action : undefined)}`;
+    const other = !v.mistake && v.best.action !== action ? `${doing(hand, v.best.action)} was ${v.cost > 1 ? 'better' : 'just as good'}.` : undefined;
     const lesson = m && LESSONS.find((l) => l.id === HABITS[m.habit]);
     return h(
       'div',
       { class: 'stack', 'aria-live': 'polite' },
       h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : v.cost > 1 ? 'not the best' : 'as good as any')),
       h('p', { class: 'muted' }, `You had ${holding(hand)}.`),
-      weighable(hand, j) ? [reasoning(hand, j, { ...facing(p), taken: action }), other ? h('p', null, other.trim()) : null] : h('p', null, why),
+      reasoning(hand, j, { ...facing(p, hand), taken: action }),
+      other ? h('p', null, other) : null,
       lesson ? h('p', { class: 'note' }, 'Lesson: ', h('a', { href: `#lesson-${lesson.id}` }, lesson.title)) : null,
     );
   };

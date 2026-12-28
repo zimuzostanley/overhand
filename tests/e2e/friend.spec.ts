@@ -70,6 +70,11 @@ test('two people play a hand, each seeing only their own cards until they’re s
   await expect(host.locator('.seat.acting')).toContainText('Ann');
   for (const p of [host, guest]) await expect(p.locator('.seat:not(.you) .card:not(.back)')).toHaveCount(0);
   await expect(guest.getByRole('button', { name: 'Hint', exact: true })).toBeVisible();
+  // A friend's hints are drawn too.
+  await guest.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(guest.locator('.hint .good')).toBeVisible();
+  await expect(guest.locator('.hint .odds-bar b')).toHaveCount(1);
+  expect(await guest.locator('.hint .weigh dl > div').count()).toBeGreaterThanOrEqual(2);
   while (await move([guest, host], /Call|Check/));
   for (const p of [host, guest]) {
     await expect(p.locator('.study-side h2')).toContainText(/^(You win|Zim wins|Ann wins|You and (Zim|Ann) share)/);

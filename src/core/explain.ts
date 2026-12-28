@@ -1,8 +1,10 @@
 // The coach's words. Every number in them comes from the judgement; nothing is
 // said that wasn't worked out for this exact hand.
 import { CALL, FLOP, FOLD, Hand, PREFLOP, RIVER, type Action } from './hand.ts';
-import { enough as pays, needed, sizes, strong, verdict, type Judgement, type Option } from './judge.ts';
+import { comboOf } from './cards.ts';
+import { enough as pays, needed, sizes, strong, verdict, worthPlaying, type Judgement, type Option } from './judge.ts';
 import { coming } from './outs.ts';
+import { PREFLOP_RANK } from './strength.ts';
 
 export const percent = (x: number): string => {
   const p = Math.round(x * 100);
@@ -90,105 +92,100 @@ export function habitOf(hand: Hand, taken: Action, best: Action): Habit {
   return best === FOLD && hand.street === PREFLOP ? 'loose' : 'pushy';
 }
 
-/** The chance beside the price, never closer than the words can tell apart. */
-export function against(j: Judgement): string {
-  const [win, need] = [Math.round(j.chance * 10), Math.round(j.price * 10)];
-  const plain = win > 0 && win < 10;
-  const you = win <= 0 ? 'You almost never win' : plain ? `You win about ${win} in 10` : 'You almost always win';
-  if (win === need) return `${you}, just ${j.chance >= j.price ? 'enough' : 'too little'} for this price.`;
-  return need ? `${you}. You need ${need}${plain ? '' : ' in 10'}.` : `${you}. That’s plenty at this price.`;
-}
-
 /** Out of ten, the way people say it. */
 const tenths = (x: number): string => {
   const n = Math.round(x * 10);
   return n <= 0 ? 'almost never' : n >= 10 ? 'almost always' : `${n} in 10`;
 };
 
-/** Whether what a call costs is worth comparing with your chance. Before the flop it misleads, unless it's for everything. */
-export const priced = (hand: Hand): boolean => hand.toCall > 0 && (hand.board.length > 0 || hand.toCall === hand.stacks[hand.toAct]);
-
 /** Whether you're mostly hoping, and not ahead. */
-export const chasing = (hand: Hand, j: Judgement): boolean => j.held !== undefined && hand.street < RIVER && j.chance >= 0.15 && j.chance - j.held > j.held;
+const chasing = (hand: Hand, j: Judgement): boolean => j.held !== undefined && hand.street < RIVER && j.chance >= 0.15 && j.chance - j.held > j.held;
 
 /** One thing to weigh, and what it comes to. */
 export type Thought = readonly [about: string, says: string];
 
-/**
- * What the choice hangs on, one fact at a time: your chance, what a call needs,
- * and what a bet would do. `rival` is left out with a full table, and `guess`
- * is for someone real, whose habits nobody knows.
- */
-export function weigh(hand: Hand, j: Judgement, { rival, guess = false, taken }: { readonly rival?: string | undefined; readonly guess?: boolean; readonly taken?: Action | undefined } = {}): readonly Thought[] {
+/** Why a choice is right, to be drawn: a bar, a mark on it, and a line for each thing it hangs on. */
+export interface Reasons {
+  /** How full the bar is: how often you win, or how many starting hands yours beats. */
+  readonly fill: number;
+  /** The part of it that isn't waiting for a card. */
+  readonly held: number;
+  /** How full it needs to be. */
+  readonly mark?: number;
+  /** The first goes with the bar. */
+  readonly thoughts: readonly Thought[];
+}
+
+interface About {
+  /** The only other player left. */
+  readonly rival?: string | undefined;
+  /** They're someone real, whose habits nobody knows. */
+  readonly guess?: boolean;
+  /** What was chosen, when it's that being talked about. */
+  readonly taken?: Action | undefined;
+}
+
+/** With many players it's how good your two cards are that decides, and not how often you'd win. */
+function table(hand: Hand, j: Judgement): Reasons | undefined {
+  if (hand.street !== PREFLOP || !hand.toCall || (!j.loose && (hand.live < 3 || j.best <= 0))) return undefined;
+  const fill = PREFLOP_RANK[comboOf(...hand.hole(hand.toAct))] as number;
+  const mark = worthPlaying(hand);
+  const [good, need] = [fill, mark].map((x) => Math.min(9, Math.round(x * 10))) as [number, number];
+  const compared = good === need ? (fill >= mark ? 'just good enough' : 'not quite good enough') : `need to beat ${need} in 10`;
+  return {
+    fill,
+    held: fill,
+    mark,
+    thoughts: [
+      ['Your cards', good ? `beat ${good} in 10 hands` : 'beat almost nothing'],
+      [hand.high > hand.blind ? 'After a raise' : `${hand.live} players`, compared],
+      ...(j.best > 0 ? [['If you raise', 'fewer players stay to beat you'] as const] : []),
+    ],
+  };
+}
+
+/** What the choice hangs on, one fact at a time: your chance, what a call needs, and what a bet would do. */
+export function reasons(hand: Hand, j: Judgement, { rival, guess = false, taken }: About = {}): Reasons {
+  const v = taken === undefined ? undefined : verdict(j, taken);
+  const many = v?.oversized ? undefined : table(hand, j);
+  if (many) return many;
   const chance = Math.round(j.chance * 10);
-  const out: Thought[] = [['Your chance', `${tenths(j.chance)}${chasing(hand, j) ? ', mostly from new cards' : ''}`]];
-  if (priced(hand)) {
-    const need = needed(hand, j);
-    const n = Math.round(need * 10);
-    const close = n === chance;
-    const why = need - j.price >= 0.07 && (j.again ?? 1) >= 0.3 ? `, ${rival ?? 'someone'} may bet again` : j.price - need >= 0.07 && coming(hand, hand.toAct) ? ', hitting it wins more' : '';
-    out.push(['To call', `${close ? (j.chance >= need ? 'just enough' : 'not quite enough') : n <= 0 ? 'need very little' : n >= 10 ? 'need to win every time' : `need ${tenths(need)}`}${why}`]);
+  const waiting = chasing(hand, j);
+  const thoughts: Thought[] = [['Your chance', `${tenths(j.chance)}${waiting ? ', mostly from new cards' : ''}`]];
+  const bar = { fill: j.chance, held: waiting ? (j.held as number) : j.chance, thoughts };
+  if (v?.oversized) {
+    const risk = (action: Action): string => (action === FOLD || (action === CALL && !j.toCall) ? 'risk nothing' : `risk ${action === CALL ? j.toCall : action - j.already} to win ${j.pot}`);
+    thoughts.push(['Your bet', risk(v.taken.action)], ['Instead', risk(v.best.action)]);
+    return bar;
+  }
+  const mark = j.toCall ? needed(hand, j) : undefined;
+  if (mark !== undefined) {
+    const n = Math.round(mark * 10);
+    const why = mark - j.price >= 0.07 && (j.again ?? 1) >= 0.3 ? `, ${rival ?? 'someone'} may bet again` : j.price - mark >= 0.07 && coming(hand, hand.toAct) ? ', hitting it wins more' : '';
+    thoughts.push(['To call', `${n === chance ? (j.chance >= mark ? 'just enough' : 'not quite enough') : n <= 0 ? 'need very little' : n >= 10 ? 'need to win every time' : `need ${tenths(mark)}`}${why}`]);
   }
   // The bet worth talking about: yours, the coach's, or else the likeliest to work.
   const bets = j.options.filter((o) => o.action > 0);
   const bet = bets.find((o) => o.action === taken) ?? bets.find((o) => o.action === j.best) ?? (j.toCall ? undefined : bets.sort((a, b) => b.worth - a.worth)[0]);
-  if (bet && (taken === undefined || taken > 0 || j.best > 0)) {
-    const { folds = 0, called = 0 } = bet;
-    const who = guess ? 'a careful player' : rival ?? (j.players > 2 ? 'everyone' : 'the other player');
-    const need = pays(j, bet.action);
-    const [often, enough] = [Math.round(folds * 10), Math.max(1, Math.round(need * 10))];
-    const chosen = bet.action === j.best;
-    const does = often ? `${who} folds ${tenths(folds)}` : `${who} hardly ever folds`;
-    // With a weak hand it's about whether they fold, and with a strong one about what happens when they don't.
-    const says = strong(bet) || (!chosen && often >= enough)
-      ? `you win ${tenths(called)} when called`
-      : chosen && folds <= need
-        ? `${does}, and new cards can help`
-        : often === enough ? `${does}, just enough` : `${does}, need ${enough}${often ? '' : ' in 10'}`;
-    out.push([hand.high ? 'If you raise' : 'If you bet', says]);
-  }
-  return out;
+  if (bet && (!j.toCall || taken === undefined || taken > 0 || j.best > 0)) thoughts.push([hand.high ? 'If you raise' : 'If you bet', betting(j, bet, guess ? 'a careful player' : rival ?? 'everyone', taken)]);
+  return mark === undefined ? bar : { ...bar, mark };
 }
 
-/** Why the best choice is best, in a breath. `taken` is what was chosen instead. */
-export function because(hand: Hand, j: Judgement, rival?: string, taken?: Action): string {
-  const best = taken === undefined ? (j.options.find((o) => o.action === j.best) as Option) : verdict(j, taken).best;
-  const early = hand.street === PREFLOP;
-  const duel = j.players === 2;
-  const calls = rival ? `${rival} calls` : duel ? 'they call' : 'someone calls';
-  const enough = j.chance >= j.price;
-  const all = hand.toCall === hand.stacks[hand.toAct];
-  const other = j.options.find((o) => o.action === taken && o.action > 0);
-  const raise = other ?? j.options.filter((o) => o.action > 0).sort((a, b) => b.worth - a.worth)[0];
-  if (taken !== undefined && verdict(j, taken).oversized) return `You’d risk ${taken - j.already} to win ${j.pot}.`;
-  if (best.action === FOLD) {
-    // Whether anyone could still make you pay again.
-    const more = !all && hand.street !== RIVER && hand.stacks.some((s, i) => i !== hand.toAct && !hand.folded[i] && s > 0);
-    if (early && more && j.players > 2) return 'With this many players, someone usually has better.';
-    if (!enough) return against(j);
-    if (!more) return 'Too close to be worth paying for.';
-    if (early) return hand.high > hand.blind ? 'Too weak to pay a raise for.' : 'Weak cards lose more than they win.';
-    return `${rival ?? 'Someone'} may well bet again, and you’d pay twice.`;
+/** With a weak hand a bet is about whether they fold, and with a strong one about what happens when they don't. */
+function betting(j: Judgement, bet: Option, who: string, taken: Action | undefined): string {
+  const { folds = 0, called = 0 } = bet;
+  const need = pays(j, bet.action);
+  const [often, enough] = [Math.round(folds * 10), Math.max(1, Math.round(need * 10))];
+  const chosen = bet.action === j.best;
+  const does = often ? `${who} folds ${tenths(folds)}` : who === 'everyone' ? 'someone nearly always calls' : `${who} hardly ever folds`;
+  if (strong(bet)) {
+    if (!chosen && !j.toCall && taken !== bet.action) return 'hardly wins more than checking';
+    return called < 0.5 ? 'fewer players stay to beat you' : `you win ${tenths(called)} when called`;
   }
-  if (best.action === CALL && j.toCall) {
-    if (other) return (other.called ?? 0) < 0.5 ? `If you raise and ${calls}, you’re likely behind.` : 'A raise wouldn’t win much more.';
-    if (enough) return against(j);
-    if (early) return duel ? 'Close, but worth a look against one player.' : 'Close, but strong enough to see more cards.';
-    return hand.street === RIVER ? 'So close that it hardly matters.' : `${against(j)} But if your card comes, you’ll win more.`;
-  }
-  if (best.action === CALL) {
-    const verb = hand.high ? 'raise' : 'bet';
-    if (!raise || (raise.called ?? 0) >= 0.5) return `Checking is free, and a ${verb} wouldn’t win much more.`;
-    if (j.chance >= 0.5) return duel && (raise.folds ?? 0) >= 0.25 ? 'Mostly better hands would call.' : `If you ${verb} and ${calls}, you’re likely behind.`;
-    return 'You’re likely behind, and checking is free.';
-  }
-  const { called = 0, folds = 0 } = best;
-  if (called >= 0.5) return 'You’re likely ahead. Get more chips in.';
-  if (strong(best)) return 'With this many players, your cards win more than their share.';
-  const risk = best.action - j.already;
-  const often = rival ? `${rival} often folds` : duel ? 'They often fold' : 'Everyone often folds';
-  if (folds > risk / (risk + j.pot)) return `${often} here.`;
-  return `${rival ?? 'They'} may fold, and if not you can still win.`;
+  if (!chosen && !often) return does;
+  if (chosen && folds <= need) return `${does}, and new cards can help`;
+  if (!chosen && often >= enough) return `you win ${tenths(called)} when called`;
+  return often === enough ? `${does}, just enough` : `${does}, need ${enough}`;
 }
 
 /** How a choice went, in two or three words. The reasons are in the hint, and in Hands. */

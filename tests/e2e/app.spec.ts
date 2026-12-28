@@ -120,7 +120,7 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await act(/^Bet/);
   await bet(page);
   await expect(page.getByRole('heading', { name: 'Check instead?' })).toBeVisible();
-  await expect(page.getByText(/^Robin (hardly ever folds|folds \d in 10), need \d/)).toBeVisible();
+  await expect(page.getByText(/^Robin (hardly ever folds|folds \d in 10, need \d)/)).toBeVisible();
   await page.waitForTimeout(350);
   await page.getByRole('button', { name: 'Choose again' }).click();
   await act(/^Check/);
@@ -394,6 +394,8 @@ test('a double tap never plays a choice you didn’t see', async ({ page }) => {
   await known(page, { coach: 'off' });
   await myTurn(page, '#match-kit');
   while (!(await acts(page).filter({ hasText: /Raise|Bet/ }).count())) await playOut(page).then(() => next(page).click()).then(() => acts(page).first().waitFor());
+  // Clear of the tap that dealt this hand.
+  await page.waitForTimeout(350);
   const before = await page.locator('.seat.you .seat-chips').textContent();
   const box = (await acts(page).filter({ hasText: /Raise|Bet/ }).boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
@@ -521,17 +523,56 @@ test('a hint asked for early is all in view when it comes, even on a small phone
   await expect.poll(() => page.evaluate(() => document.querySelector('.hint .good')!.getBoundingClientRect().bottom <= document.querySelector('.study-bar')!.getBoundingClientRect().top + 1)).toBe(true);
 });
 
-test('before the shared cards come, a raise is explained with numbers too', async ({ page }) => {
-  // Nine-seven, first to act against Noor.
-  const round = { id: 'open', players: ['noor'], start: { stacks: [40, 40], button: 0, cards: [29, 22, 44, 41, 0, 5, 10, 15, 20] }, actions: [] };
-  await known(page, { coach: 'off', matches: { robin: { won: 0, lost: 1 }, noor: { won: 0, lost: 1, session: { players: ['noor'], button: 0, count: 3, bought: 0, round } } } });
-  await page.goto('/#match-noor');
+/** Whatever the hint says, it's drawn, with something to go on, and the answer is in view. */
+async function explained(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Hint', exact: true }).click();
-  await expect(page.locator('.hint .good')).toHaveText(/^Raise/);
-  await expect(page.locator('.hint .odds-bar')).toBeVisible();
-  // What a call costs says little this early, so there's no mark for it.
-  await expect(page.locator('.hint .odds-bar b')).toHaveCount(0);
-  await expect(page.locator('.hint')).toContainText(/If you raise(Noor folds \d in 10|you win \d in 10 when called)/);
+  await expect(page.locator('.hint .good')).toHaveText(/^(Fold|Check|Call|Bet|Raise|All in)/, { timeout: 15_000 });
+  const lines = page.locator('.hint .weigh dl > div');
+  const says = (await lines.allTextContents()).join(' / ');
+  expect(await lines.count(), says).toBeGreaterThanOrEqual(2);
+  expect(says).toMatch(/\d|almost/);
+  await expect.poll(() => page.evaluate(() => document.querySelector('.hint .good')!.getBoundingClientRect().bottom <= document.querySelector('.study-bar')!.getBoundingClientRect().top + 1)).toBe(true);
+  const { fill, mark, wide } = await page.evaluate(() => {
+    const bar = document.querySelector('.hint .odds-bar')!;
+    const width = [...bar.querySelectorAll('i')].reduce((a, e) => a + Number.parseFloat(e.style.width), 0);
+    const b = bar.querySelector('b');
+    return { fill: width, mark: b ? Number.parseFloat(b.style.left) : undefined, wide: document.documentElement.scrollWidth > innerWidth };
+  });
+  expect(wide).toBe(false);
+  const answer = (await page.locator('.hint .good').textContent())!;
+  if (mark !== undefined && answer.startsWith('Call')) expect(fill, says).toBeGreaterThanOrEqual(mark - 0.01);
+  if (mark !== undefined && answer.startsWith('Fold')) expect(fill, says).toBeLessThanOrEqual(mark + 0.01);
+}
+
+for (const where of ['match-robin', 'match-noor', 'match-kit', 'match-alex', 'match-sam', 'table']) {
+  test(`every hint gives its reasons, hand after hand: ${where}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await known(page, { coach: 'off', seats: '6' });
+    await page.goto(`/#${where}`);
+    let hints = 0;
+    for (let i = 0; i < 40 && hints < 7; i++) {
+      await acts(page).first().or(next(page)).first().waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(350);
+      if (await next(page).count()) { await next(page).click(); continue; }
+      await explained(page);
+      hints++;
+      await acts(page).filter({ hasText: /Call|Check/ }).click();
+    }
+    expect(hints).toBe(7);
+  });
+}
+
+test('betting far too much is stopped with what it risks and what it could win', async ({ page }) => {
+  const round = { id: 'big', players: ['noor'], start: { stacks: [40, 40], button: 1, cards: [29, 2, 45, 34, 48, 26, 15, 9, 20] }, actions: [0, 0] };
+  await known(page, { coach: 'on', matches: { robin: { won: 0, lost: 1 }, noor: { won: 0, lost: 1, session: { players: ['noor'], button: 1, count: 3, bought: 0, round } } } });
+  await page.goto('/#match-noor');
+  await acts(page).filter({ hasText: /^Bet/ }).click();
+  await page.waitForTimeout(350);
+  await page.locator('.sizer .act').filter({ hasText: 'All in' }).click();
+  await anyway(page).waitFor();
+  await expect(page.locator('.weigh')).toContainText(/Your betrisk 38 to win 4/);
+  await expect(page.locator('.weigh')).toContainText(/Instead(risk \d+ to win 4|risk nothing)/);
 });
 
 test('words are explained only when asked, and the explanation can be put away', async ({ page }) => {

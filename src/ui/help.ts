@@ -1,10 +1,10 @@
 // What you can ask for on your turn: what to do and why, or what things
 // mean. Both stay shut until they're tapped.
 import { makers } from '../core/evaluate.ts';
-import { actionLabel, amountsMean, because, choices, priced, type Meaning } from '../core/explain.ts';
+import { actionLabel, amountsMean, choices, type Meaning } from '../core/explain.ts';
 import type { Card } from '../core/cards.ts';
 import type { Hand } from '../core/hand.ts';
-import { strong, type Judgement } from '../core/judge.ts';
+import type { Judgement } from '../core/judge.ts';
 import { batch, h, signal, type Child } from './dom.ts';
 import { playerAt, YOU, type Round } from './history.ts';
 import { counting, reasoning } from './insight.ts';
@@ -15,15 +15,11 @@ import { showAnswer, toggle } from './widgets.ts';
 export const explained = (now: Hand, rival: string | undefined, mean: (now: Hand, rival?: string) => readonly Meaning[] = choices): Child =>
   h('dl', { class: 'choices answer' }, mean(now, rival).map(([label, does]) => h('div', null, h('dt', null, label), h('dd', null, does))));
 
-/** Whether the picture explains the answer. Before the flop it does for a raise, unless the reason is how many are playing. */
-export function weighable(now: Hand, j?: Judgement): boolean {
-  if (now.board.length || priced(now)) return true;
-  const best = j?.options.find((o) => o.action === j.best);
-  return best !== undefined && best.action > 0 && (!strong(best) || (best.called ?? 0) >= 0.5);
+/** Who it's about, for the reasons: the only one left against you, if there's only one. */
+export function facing(r: Round, now: Hand) {
+  const left = now.folded.flatMap((out, seat) => (out || seat === YOU ? [] : [seat]));
+  return { rival: left.length === 1 ? playerAt(r, left[0] as number).name : undefined, guess: r.players[0] === 'friend' };
 }
-
-/** Who it's about, for the reasons. */
-export const facing = (r: Round) => (r.start.stacks.length > 2 ? {} : { rival: playerAt(r, 1).name, guess: r.players[0] === 'friend' });
 
 interface Helpers {
   /** Forgets what was open, for the next turn. */
@@ -58,7 +54,7 @@ export function helpers({ sizing, note }: { readonly sizing: () => boolean; read
         if (early) showAnswer();
         early = false;
         const answer = h('strong', { class: 'good' }, actionLabel(now, j.best));
-        return [h('div', { class: 'hint answer' }, weighable(now, j) ? reasoning(now, j, facing(r), answer) : [h('p', null, because(now, j, rival)), answer], how()), working() ? counting(now) : null];
+        return [h('div', { class: 'hint answer' }, reasoning(now, j, facing(r, now), answer), how()), working() ? counting(now) : null];
       };
       const help = (): Child => [explained(now, rival, sizing() ? amountsMean : choices), note() ? h('p', { class: 'say-note' }, note()?.text) : null];
       return [

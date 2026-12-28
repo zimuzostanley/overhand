@@ -270,14 +270,31 @@ export const strong = (o: Option): boolean => o.strong ?? (o.called ?? 0) >= 0.5
 export function foldsAtATable(hand: Hand): boolean {
   // Once everyone else has folded to the blinds, it's as good as one-on-one.
   if (hand.size === 2 || hand.street !== PREFLOP || !hand.toCall || (hand.live === 2 && hand.high === hand.blind)) return false;
-  const [a, b] = hand.hole(hand.toAct);
+  return passes(hand, PREFLOP_RANK[comboOf(...hand.hole(hand.toAct))] as number);
+}
+
+const passes = (hand: Hand, rank: number): boolean => {
   const out = new Float64Array(2);
-  lean(spotOf(hand), STEADY, PREFLOP_RANK[comboOf(a, b)] as number, 0, out);
+  lean(spotOf(hand), STEADY, rank, 0, out);
   return (out[0] as number) > 0.5;
+};
+
+/** The share of starting hands yours has to beat to be worth playing at a full table, from here. */
+export function worthPlaying(hand: Hand): number {
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 20; i++) {
+    const middle = (low + high) / 2;
+    if (passes(hand, middle)) low = middle;
+    else high = middle;
+  }
+  return high;
 }
 
 /** What a bluff has to win outright to pay for itself: how often they must fold. */
 export const enough = (j: Pick<Judgement, 'already' | 'pot'>, action: Action): number => (action - j.already) / (action - j.already + j.pot);
+
+/** What a call has to make to be worth it. Early on a raise has to be paid for clearly, since weak cards are hard to play well afterwards. */
+const edge = (hand: Hand): number => (hand.street === PREFLOP && hand.high > hand.blind ? hand.blind / 2 : 0);
 
 /**
  * How often you must win for a call to beat folding. The price alone leaves out
@@ -286,18 +303,21 @@ export const enough = (j: Pick<Judgement, 'already' | 'pot'>, action: Action): n
  */
 export function needed(hand: Hand, j: Judgement): number {
   const call = j.options.find((o) => o.action === CALL)?.worth ?? 0;
-  const real = Math.max(0, Math.min(1, j.chance - call / (j.pot + j.toCall)));
-  return real > j.price || (j.chance < j.price && coming(hand, hand.toAct)) ? real : j.price;
+  const real = Math.max(0, Math.min(1, j.chance - (call - edge(hand)) / (j.pot + j.toCall)));
+  return real > j.price || (j.chance < j.price && (hand.street === PREFLOP || coming(hand, hand.toAct))) ? real : j.price;
 }
 
 /**
  * When two choices are as good as each other, a beginner is better off with the
- * plainer one: fold before the flop, raise rather than limp in, bet what's
- * strong, and otherwise whatever puts less at risk.
+ * plainer one: raise rather than limp in, bet what's strong, and otherwise
+ * whatever puts less at risk.
  */
 function recommend(all: readonly Option[], hand: Hand, chance: number, guess: boolean): Action {
   if (foldsAtATable(hand)) return FOLD;
   const early = hand.street === PREFLOP;
+  // First in at a full table, cards worth playing are worth a raise. Who's still to act makes the sums too rough to argue with that.
+  const first = early && hand.live > 2 && hand.toCall > 0 && hand.high === hand.blind ? all.find((o) => o.action > 0) : undefined;
+  if (first) return first.action;
   const priced = chance >= hand.toCall / (hand.pot + hand.toCall);
   const spot = { already: hand.bets[hand.toAct] as number, pot: hand.pot };
   const plain = Math.max(...all.filter((o) => o.action <= 0).map((o) => o.worth));
@@ -313,18 +333,17 @@ function recommend(all: readonly Option[], hand: Hand, chance: number, guess: bo
     // Nor is it worth paying too much without cards to come that would win it.
     return o.action !== CALL || !hand.toCall || priced || early || coming(hand, hand.toAct) !== undefined;
   });
-  const top = Math.max(...options.map((o) => o.worth));
-  const near = options.filter((o) => top - o.worth <= Math.max(0.5, Math.min(3, 1.5 * o.doubt)));
-  // After the flop, anything that makes more than folding beats it.
-  const close = !early && hand.toCall && top > 0 ? near.filter((o) => o.worth > 0) : near;
+  // Anything that makes more than folding beats it.
+  const good = hand.toCall ? options.filter((o) => o.worth > (o.action > 0 ? 0 : edge(hand)) && o.action !== FOLD) : options;
+  if (!good.length) return FOLD;
+  const top = Math.max(...good.map((o) => o.worth));
+  const close = good.filter((o) => top - o.worth <= Math.max(0.5, Math.min(3, 1.5 * o.doubt)));
   const opening = early && hand.high === hand.blind && hand.toCall > 0;
   const has = (test: (o: Option) => boolean) => close.filter(test).sort((a, b) => a.action - b.action)[0]?.action;
   // With strong cards, raising first in is right even when a trap would do as well against this table.
-  const raise = opening ? options.filter((o) => o.action > 0 && top - o.worth <= Math.max(0.5, top * 0.2)).sort((a, b) => b.worth - a.worth)[0]?.action : has((o) => o.action > 0);
-  // One-on-one there's no waiting for good cards, so a hand that's worth anything gets played.
-  const fold = opening && hand.live === 2 && top > 0 ? undefined : has((o) => o.action === FOLD);
+  const raise = opening ? good.filter((o) => o.action > 0 && top - o.worth <= Math.max(0.5, top * 0.2)).sort((a, b) => b.worth - a.worth)[0]?.action : has((o) => o.action > 0);
   const bet = !early && !hand.toCall ? has((o) => o.action > 0 && strong(o)) : undefined;
-  return fold ?? (opening ? raise : undefined) ?? bet ?? has((o) => o.action === CALL) ?? raise ?? CALL;
+  return (opening ? raise : undefined) ?? bet ?? has((o) => o.action === CALL) ?? raise ?? CALL;
 }
 
 export interface Verdict {
