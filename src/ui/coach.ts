@@ -49,7 +49,7 @@ export async function ask(r: Round, at: number, taken?: Action): Promise<Judgeme
     if (!answer) {
       if (answers.size > 40) answers.clear();
       const styles = r.start.stacks.map((_, seat) => (seat === YOU ? undefined : playerAt(r, seat).style));
-      answer = put({ start: r.start, actions, styles, ...(also === undefined ? {} : { also }) });
+      answer = put({ start: r.start, actions, styles, guess: r.players[0] === 'friend', ...(also === undefined ? {} : { also }) });
       answers.set(key, answer);
     }
     return answer;

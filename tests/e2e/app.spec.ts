@@ -120,7 +120,7 @@ test('a beginner’s first three hands each show something', async ({ page }) =>
   await act(/^Bet/);
   await bet(page);
   await expect(page.getByRole('heading', { name: 'Check instead?' })).toBeVisible();
-  await expect(page.getByText('checking is free')).toBeVisible();
+  await expect(page.getByText(/^Robin (hardly ever folds|folds \d in 10), need \d/)).toBeVisible();
   await page.waitForTimeout(350);
   await page.getByRole('button', { name: 'Choose again' }).click();
   await act(/^Check/);
@@ -207,11 +207,11 @@ test('asking for help gives a choice and a reason', async ({ page }) => {
   const hint = page.getByRole('button', { name: 'Hint' });
   await hint.click();
   await expect(hint).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.caption .good')).toHaveText(/^(Fold|Check|Call|Bet|Raise|All in)/, { timeout: 15_000 });
+  await expect(page.locator('.hint .good')).toHaveText(/^(Fold|Check|Call|Bet|Raise|All in)/, { timeout: 15_000 });
   // Every button there is gets explained, in place of the hint.
   const buttons = page.getByRole('button', { name: 'Help', exact: true });
   await buttons.click();
-  await expect(page.locator('.caption .good')).toHaveCount(0);
+  await expect(page.locator('.hint .good')).toHaveCount(0);
   await expect(hint).toHaveAttribute('aria-pressed', 'false');
   expect(await page.locator('.choices dt').allTextContents()).toEqual(await page.locator('.study-bar .act b').allTextContents());
   await buttons.click();
@@ -517,8 +517,8 @@ test('a hint asked for early is all in view when it comes, even on a small phone
   await known(page, { coach: 'off', matches: { robin: { won: 0, lost: 1, session: { players: ['robin'], button: 1, count: 3, bought: 0, round } } } });
   await page.goto('/#match-robin');
   await page.getByRole('button', { name: 'Hint', exact: true }).click();
-  await expect(page.locator('.caption .odds-bar')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.querySelector('.caption .odds')!.getBoundingClientRect().bottom <= document.querySelector('.study-bar')!.getBoundingClientRect().top + 1)).toBe(true);
+  await expect(page.locator('.hint .odds-bar')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.querySelector('.hint .good')!.getBoundingClientRect().bottom <= document.querySelector('.study-bar')!.getBoundingClientRect().top + 1)).toBe(true);
 });
 
 test('words are explained only when asked, and the explanation can be put away', async ({ page }) => {

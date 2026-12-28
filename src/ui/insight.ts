@@ -1,21 +1,30 @@
 // The coach's view, drawn: how often you win beside how often you need to, and
 // what anyone can count for themselves.
 import { beats, helps, type Helps } from '../core/count.ts';
-import { against, percent } from '../core/explain.ts';
+import { chasing, percent, weigh } from '../core/explain.ts';
 import type { Hand } from '../core/hand.ts';
-import type { Judgement } from '../core/judge.ts';
+import { needed, type Judgement } from '../core/judge.ts';
 import { deckGrid } from './cards.ts';
 import { h, type Child } from './dom.ts';
 import { YOU } from './history.ts';
 
-/** Your chance as a bar, with a mark at the price. */
-export const odds = (j: Judgement, words = against(j)): HTMLElement =>
-  h(
+/** Your chance as a bar. When it's mostly from cards still to come, that part is lighter. The mark is how often a call needs to win. */
+function chanceBar(hand: Hand, j: Judgement, need: number | undefined): HTMLElement {
+  const held = chasing(hand, j) ? (j.held as number) : j.chance;
+  return h(
     'div',
-    { class: 'odds' },
-    h('div', { class: 'odds-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${j.chance * 100}%` }), h('b', { style: `left:${j.price * 100}%` })),
-    h('p', null, words),
+    { class: 'odds-bar', 'aria-hidden': 'true' },
+    h('i', { style: `width:${held * 100}%` }),
+    h('i', { class: 'later', style: `width:${(j.chance - held) * 100}%` }),
+    need === undefined ? null : h('b', { style: `left:${need * 100}%` }),
   );
+}
+
+/** What to weigh, in order, with the answer last if it's wanted. */
+export function reasoning(hand: Hand, j: Judgement, about: Parameters<typeof weigh>[2], answer?: Child): HTMLElement {
+  const [chance, ...rest] = weigh(hand, j, about).map(([name, says]) => h('div', null, h('dt', null, name), h('dd', null, says)));
+  return h('div', { class: 'weigh' }, h('dl', null, chance), chanceBar(hand, j, j.toCall ? needed(hand, j) : undefined), h('dl', null, rest), answer);
+}
 
 /** The sum anyone can do in their head, when it comes out close enough to be worth knowing. */
 function quickSum({ cards, draws, chance }: Helps): string {

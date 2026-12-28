@@ -7,7 +7,8 @@ import { cardRow } from './cards.ts';
 import { computed, h, onCleanup, signal, untracked, type Child } from './dom.ts';
 import { felt } from './felt.ts';
 import { cardsOf, handAt, hands, keep, known, mistakesIn, playerAt, titleOf, worthListing, YOU, type Played } from './history.ts';
-import { odds } from './insight.ts';
+import { reasoning } from './insight.ts';
+import { facing, weighable } from './help.ts';
 import { LESSONS } from '../core/lessons.ts';
 import { details, holding, outcome, priceLine } from './table.ts';
 import { iconButton, iconLink, primary, quiet, row, showAnswer } from './widgets.ts';
@@ -94,7 +95,7 @@ export function reviewScreen(id: string): Child {
       { class: 'stack', 'aria-live': 'polite' },
       h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(hand, v.mistake ? v.best.action : action)), h('span', null, v.mistake ? `instead of ${actionLabel(hand, action).toLowerCase()}` : v.best.action === action ? 'the best choice' : v.cost > 1 ? 'not the best' : 'as good as any')),
       h('p', { class: 'muted' }, `You had ${holding(hand)}.`),
-      j.toCall && hand.board.length ? odds(j, why) : h('p', null, why),
+      weighable(hand) ? [reasoning(hand, j, { ...facing(p), taken: action }), other ? h('p', null, other.trim()) : null] : h('p', null, why),
       lesson ? h('p', { class: 'note' }, 'Lesson: ', h('a', { href: `#lesson-${lesson.id}` }, lesson.title)) : null,
     );
   };

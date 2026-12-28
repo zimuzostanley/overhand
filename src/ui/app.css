@@ -100,7 +100,6 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 /* What the coach says */
 .caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); min-height: 26px; }
 .caption strong { font: var(--title); }
-.caption .odds { flex: 0 0 100%; }
 .good { color: var(--good); }
 .bad, .caption .bad { color: var(--bad); }
 .caption span { font: var(--small); color: var(--text-2); }
@@ -334,9 +333,16 @@ h3 { margin: 0; font: var(--strong); }
 .study-bar .quiet { margin-right: auto; }
 
 /* How often you win, with a mark at how often you need to */
-.odds { display: grid; gap: var(--s3); }
-.odds-bar { position: relative; height: 18px; margin-top: var(--s1); border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.weigh, .hint { display: grid; gap: var(--s2); justify-items: start; }
+.weigh { width: 100%; }
+.weigh dl { margin: 0; width: 100%; display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--s1) var(--s2); }
+.weigh dl > div { display: contents; }
+.weigh dt { color: var(--text-2); white-space: nowrap; }
+.weigh dd { margin: 0; }
+.weigh > strong, .hint > strong { font: var(--title); }
+.odds-bar { position: relative; display: flex; width: 100%; height: 18px; margin: var(--s1) 0; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .odds-bar i { display: block; height: 100%; border-radius: var(--radius); background: var(--felt); }
+.odds-bar .later { background: var(--fill); }
 .odds-bar b { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
 .say-note { padding: 0 0 0 var(--s3); border-left: 3px solid var(--acting); }
 .words { margin: 0; display: grid; }

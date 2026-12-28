@@ -7,7 +7,7 @@ import type { Hand } from '../core/hand.ts';
 import type { Judgement } from '../core/judge.ts';
 import { batch, h, signal, type Child } from './dom.ts';
 import { playerAt, YOU, type Round } from './history.ts';
-import { counting, odds } from './insight.ts';
+import { counting, reasoning } from './insight.ts';
 import type { Note } from './notes.ts';
 import { showAnswer, toggle } from './widgets.ts';
 
@@ -15,8 +15,11 @@ import { showAnswer, toggle } from './widgets.ts';
 export const explained = (now: Hand, rival: string | undefined, mean: (now: Hand, rival?: string) => readonly Meaning[] = choices): Child =>
   h('dl', { class: 'choices answer' }, mean(now, rival).map(([label, does]) => h('div', null, h('dt', null, label), h('dd', null, does))));
 
-/** Whether the price is worth comparing with your chance. Before the flop it misleads, unless it's for everything. */
-export const priced = (now: Hand): boolean => now.toCall > 0 && (now.board.length > 0 || now.toCall === now.stacks[YOU]);
+/** Whether there's a chance worth weighing. Before the flop it misleads, unless it's for everything. */
+export const weighable = (now: Hand): boolean => now.board.length > 0 || (now.toCall > 0 && now.toCall === now.stacks[YOU]);
+
+/** Who it's about, for the reasons. */
+export const facing = (r: Round) => (r.start.stacks.length > 2 ? {} : { rival: playerAt(r, 1).name, guess: r.players[0] === 'friend' });
 
 interface Helpers {
   /** Forgets what was open, for the next turn. */
@@ -50,8 +53,8 @@ export function helpers({ sizing, note }: { readonly sizing: () => boolean; read
         // The answer is longer than the wait for it was, so it may need bringing into view.
         if (early) showAnswer();
         early = false;
-        const why = because(now, j, rival);
-        return [h('div', { class: 'caption answer' }, h('strong', { class: 'good' }, actionLabel(now, j.best)), priced(now) ? odds(j, why) : h('p', null, why), how()), working() ? counting(now) : null];
+        const answer = h('strong', { class: 'good' }, actionLabel(now, j.best));
+        return [h('div', { class: 'hint answer' }, weighable(now) ? reasoning(now, j, facing(r), answer) : [h('p', null, because(now, j, rival)), answer], how()), working() ? counting(now) : null];
       };
       const help = (): Child => [explained(now, rival, sizing() ? amountsMean : choices), note() ? h('p', { class: 'say-note' }, note()?.text) : null];
       return [

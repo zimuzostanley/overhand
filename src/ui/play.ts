@@ -13,8 +13,8 @@ import { ask, yourTurns } from './coach.ts';
 import { batch, computed, effect, h, onCleanup, signal, untracked, type Child } from './dom.ts';
 import { arrivals, felt } from './felt.ts';
 import { boardOf, handAt, hands, keep, mistakesIn, netOf, playerAt, YOU, type Played, type Round } from './history.ts';
-import { explained, helpers, priced } from './help.ts';
-import { odds } from './insight.ts';
+import { explained, facing, helpers, weighable } from './help.ts';
+import { reasoning } from './insight.ts';
 import { noteFor, type Note } from './notes.ts';
 import { change, settings, type Match, type Seats, type Session } from './settings.ts';
 import { acts, buttonBar, details, flipRanking, holding, outcome, ranking, runOut, sizer, watching, yourCards, yourTurn } from './table.ts';
@@ -361,7 +361,7 @@ export function playScreen(who?: PlayerId): Child {
         'div',
         { class: 'stack', role: 'alert' },
         h('h2', null, `${actionLabel(now, best.action).replace(/,.*/, '')} instead?`),
-        bad.j.toCall && now.board.length && !oversized ? odds(bad.j, why) : h('p', null, why),
+        weighable(now) && !oversized ? reasoning(now, bad.j, { ...facing(r), taken: bad.action }) : h('p', null, why),
       );
     }
     const j = advice();
@@ -372,7 +372,7 @@ export function playScreen(who?: PlayerId): Child {
         { class: 'stack', 'aria-live': 'polite' },
         h('h2', null, said.head),
         said.choices ? explained(now, playerAt(r, 1).name) : h('p', null, said.say),
-        said.more ? null : [priced(now) && j ? odds(j) : null, helper.buttons(now, r, j)],
+        said.more ? null : [now.toCall && weighable(now) && j ? reasoning(now, j, facing(r)) : null, helper.buttons(now, r, j)],
         step() ? null : well(),
         them,
       );

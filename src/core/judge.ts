@@ -38,6 +38,10 @@ export interface Judgement {
   readonly already: number;
   /** Players still in, counting you. */
   readonly players: number;
+  /** The part of that chance where you're ahead already, and not waiting for a card. Hands kept from before this was worked out don't have it. */
+  readonly held?: number;
+  /** How often calling means facing another bet later. */
+  readonly again?: number;
   /** Before the flop at a full table, with cards a solid player would fold. */
   readonly loose: boolean;
 }
@@ -159,11 +163,13 @@ export interface Question {
   readonly start: Start;
   readonly actions: readonly Action[];
   readonly styles: readonly (Style | undefined)[];
+  /** The styles are a guess, because the others are real people. */
+  readonly guess?: boolean;
   /** A size of the reader's own to weigh as well. */
   readonly also?: Action;
 }
 
-export function judge({ start, actions, styles, also }: Question): Judgement {
+export function judge({ start, actions, styles, guess = false, also }: Question): Judgement {
   const hand = replay(start, actions);
   const me = hand.toAct;
   // Only what you can see goes in: the cards still hidden mustn't sway the answer.
@@ -182,21 +188,25 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
     let folds = 0;
     let called = 0;
     let calledShare = 0;
+    let more = 0;
     if (action !== FOLD) {
       all.forEach((d, i) => {
         const h = new Hand(hand, d.cards);
         const r = seeded(d.seed);
         h.act(action);
         let counted = action === CALL;
+        let asked = false;
         while (!h.over) {
           if (!counted && h.street !== hand.street) {
             counted = true;
             called++;
             calledShare += share(h, me, d);
           }
+          asked ||= h.toAct === me && h.toCall > 0;
           const style = h.toAct === me ? sensible : (styles[h.toAct] as Style);
           h.act(decide(h, style, h.street === PREFLOP ? undefined : d.tables[h.street - 1], r));
         }
+        if (asked) more++;
         if (!counted) {
           if (h.live === 1 && !h.folded[me]) folds++;
           else {
@@ -210,11 +220,11 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
     const average = gains.reduce((a, b) => a + b, 0) / all.length;
     // You can always fold later, so a call can't lose more than it costs, nor a check anything.
     const worth = action === CALL ? Math.max(-hand.toCall, average) : average;
-    return { action, gains, worth, ...(action > 0 ? { folds: folds / all.length, called: called ? calledShare / called : 0, strong: called > 0 && calledShare / called >= (hand.street === PREFLOP && hand.live > 2 ? 0.4 : 0.5) } : {}) };
+    return { action, gains, worth, again: more / all.length, ...(action > 0 ? { folds: folds / all.length, called: called ? calledShare / called : 0, strong: called > 0 && calledShare / called >= (hand.street === PREFLOP && hand.live > 2 ? 0.4 : 0.5) } : {}) };
   });
 
   const top = results.reduce((a, b) => (b.worth > a.worth ? b : a));
-  const options = results.map(({ gains, ...o }): Option => {
+  const options = results.map(({ gains, again: _, ...o }): Option => {
     // Deals that share their middle cards rise and fall together, so they count as one.
     const runs = new Map<number, number>();
     const gap = top.gains.reduce((a, g, i) => a + g - (gains[i] as number), 0) / gains.length;
@@ -225,15 +235,25 @@ export function judge({ start, actions, styles, also }: Question): Judgement {
   });
 
   let chance = 0;
-  for (const d of all) chance += share(new Hand(hand, d.cards), me, d) / all.length;
+  let held = 0;
+  for (const d of all) {
+    const h = new Hand(hand, d.cards);
+    const x = share(h, me, d) / all.length;
+    chance += x;
+    const now = d.tables[hand.board.length - 3]?.score;
+    const at = (i: number) => now?.[comboOf(...h.hole(i))] as number;
+    if (now && hand.stacks.every((_, i) => hand.folded[i] || at(i) <= at(me))) held += x;
+  }
   const { toCall, pot } = hand;
   // A size of the reader's own is weighed, never recommended.
   const usual = new Set(choices(hand));
-  const best = recommend(options.filter((o) => usual.has(o.action)), hand, chance);
+  const best = recommend(options.filter((o) => usual.has(o.action)), hand, chance, guess);
   return {
     options,
     best,
     chance,
+    ...(hand.board.length ? { held } : {}),
+    again: results.find((o) => o.action === CALL)?.again ?? 0,
     price: toCall / (pot + toCall),
     toCall,
     pot,
@@ -256,35 +276,55 @@ export function foldsAtATable(hand: Hand): boolean {
   return (out[0] as number) > 0.5;
 }
 
+/** What a bluff has to win outright to pay for itself: how often they must fold. */
+export const enough = (j: Pick<Judgement, 'already' | 'pot'>, action: Action): number => (action - j.already) / (action - j.already + j.pot);
+
+/**
+ * How often you must win for a call to beat folding. The price alone leaves out
+ * the later bets: they make a weak hand need more, and a card that would win a
+ * big pot need less.
+ */
+export function needed(hand: Hand, j: Judgement): number {
+  const call = j.options.find((o) => o.action === CALL)?.worth ?? 0;
+  const real = Math.max(0, Math.min(1, j.chance - call / (j.pot + j.toCall)));
+  return real > j.price || (j.chance < j.price && coming(hand, hand.toAct)) ? real : j.price;
+}
+
 /**
  * When two choices are as good as each other, a beginner is better off with the
- * plainer one: fold before the flop, raise rather than limp in, and after the
- * flop whatever puts less at risk.
+ * plainer one: fold before the flop, raise rather than limp in, bet what's
+ * strong, and otherwise whatever puts less at risk.
  */
-function recommend(all: readonly Option[], hand: Hand, chance: number): Action {
+function recommend(all: readonly Option[], hand: Hand, chance: number, guess: boolean): Action {
   if (foldsAtATable(hand)) return FOLD;
+  const early = hand.street === PREFLOP;
   const priced = chance >= hand.toCall / (hand.pot + hand.toCall);
+  const spot = { already: hand.bets[hand.toAct] as number, pot: hand.pot };
+  const plain = Math.max(...all.filter((o) => o.action <= 0).map((o) => o.worth));
   const options = all.filter((o) => {
     if (o.action > 0) {
       if (strong(o)) return true;
-      // A bluff has to work by itself, or have cards to come that would rescue it. And nobody learns by bluffing at a bet.
       const folds = o.folds ?? 0;
-      if (hand.street === PREFLOP) return hand.high === hand.blind && folds >= 0.2;
-      const risk = o.action - (hand.bets[hand.toAct] as number);
-      return !hand.high && (folds > risk / (risk + hand.pot) || (folds >= 0.2 && coming(hand, hand.toAct) !== undefined));
+      if (early) return hand.high === hand.blind && folds >= 0.2;
+      // A bluff has to work by itself. With nobody in yet, cards to come that would rescue it will do. At a bet it has to be clearly the best there is, against someone known to fold.
+      const pays = folds > enough(spot, o.action);
+      return hand.high ? !guess && pays && o.worth > plain + 0.5 : pays || (folds >= 0.2 && coming(hand, hand.toAct) !== undefined);
     }
     // Nor is it worth paying too much without cards to come that would win it.
-    return o.action !== CALL || !hand.toCall || priced || hand.street === PREFLOP || coming(hand, hand.toAct) !== undefined;
+    return o.action !== CALL || !hand.toCall || priced || early || coming(hand, hand.toAct) !== undefined;
   });
   const top = Math.max(...options.map((o) => o.worth));
-  const close = options.filter((o) => top - o.worth <= Math.max(0.5, Math.min(3, 1.5 * o.doubt)));
-  const opening = hand.street === PREFLOP && hand.high === hand.blind && hand.toCall > 0;
-  const has = (test: (a: Action) => boolean) => close.filter((o) => test(o.action)).sort((a, b) => a.action - b.action)[0]?.action;
+  const near = options.filter((o) => top - o.worth <= Math.max(0.5, Math.min(3, 1.5 * o.doubt)));
+  // After the flop, anything that makes more than folding beats it.
+  const close = !early && hand.toCall && top > 0 ? near.filter((o) => o.worth > 0) : near;
+  const opening = early && hand.high === hand.blind && hand.toCall > 0;
+  const has = (test: (o: Option) => boolean) => close.filter(test).sort((a, b) => a.action - b.action)[0]?.action;
   // With strong cards, raising first in is right even when a trap would do as well against this table.
-  const raise = opening ? options.filter((o) => o.action > 0 && top - o.worth <= Math.max(0.5, top * 0.2)).sort((a, b) => b.worth - a.worth)[0]?.action : has((a) => a > 0);
+  const raise = opening ? options.filter((o) => o.action > 0 && top - o.worth <= Math.max(0.5, top * 0.2)).sort((a, b) => b.worth - a.worth)[0]?.action : has((o) => o.action > 0);
   // One-on-one there's no waiting for good cards, so a hand that's worth anything gets played.
-  const fold = opening && hand.live === 2 && top > 0 ? undefined : has((a) => a === FOLD);
-  return fold ?? (opening ? raise : undefined) ?? has((a) => a === CALL) ?? raise ?? CALL;
+  const fold = opening && hand.live === 2 && top > 0 ? undefined : has((o) => o.action === FOLD);
+  const bet = !early && !hand.toCall ? has((o) => o.action > 0 && strong(o)) : undefined;
+  return fold ?? (opening ? raise : undefined) ?? bet ?? has((o) => o.action === CALL) ?? raise ?? CALL;
 }
 
 export interface Verdict {

@@ -1,7 +1,8 @@
 // The coach's words. Every number in them comes from the judgement; nothing is
 // said that wasn't worked out for this exact hand.
 import { CALL, FLOP, FOLD, Hand, PREFLOP, RIVER, type Action } from './hand.ts';
-import { sizes, strong, verdict, type Judgement, type Option } from './judge.ts';
+import { enough as pays, needed, sizes, strong, verdict, type Judgement, type Option } from './judge.ts';
+import { coming } from './outs.ts';
 
 export const percent = (x: number): string => {
   const p = Math.round(x * 100);
@@ -96,6 +97,54 @@ export function against(j: Judgement): string {
   const you = win <= 0 ? 'You almost never win' : plain ? `You win about ${win} in 10` : 'You almost always win';
   if (win === need) return `${you}, just ${j.chance >= j.price ? 'enough' : 'too little'} for this price.`;
   return need ? `${you}. You need ${need}${plain ? '' : ' in 10'}.` : `${you}. That’s plenty at this price.`;
+}
+
+/** Out of ten, the way people say it. */
+const tenths = (x: number): string => {
+  const n = Math.round(x * 10);
+  return n <= 0 ? 'almost never' : n >= 10 ? 'almost always' : `${n} in 10`;
+};
+
+/** Whether you're mostly hoping, and not ahead. */
+export const chasing = (hand: Hand, j: Judgement): boolean => j.held !== undefined && hand.street < RIVER && j.chance >= 0.15 && j.chance - j.held > j.held;
+
+/** One thing to weigh, and what it comes to. */
+export type Thought = readonly [about: string, says: string];
+
+/**
+ * What the choice hangs on, one fact at a time: your chance, what a call needs,
+ * and what a bet would do. `rival` is left out with a full table, and `guess`
+ * is for someone real, whose habits nobody knows.
+ */
+export function weigh(hand: Hand, j: Judgement, { rival, guess = false, taken }: { readonly rival?: string | undefined; readonly guess?: boolean; readonly taken?: Action | undefined } = {}): readonly Thought[] {
+  const chance = Math.round(j.chance * 10);
+  const out: Thought[] = [['Your chance', `${tenths(j.chance)}${chasing(hand, j) ? ', mostly from new cards' : ''}`]];
+  if (j.toCall) {
+    const need = needed(hand, j);
+    const n = Math.round(need * 10);
+    const close = n === chance;
+    const why = need - j.price >= 0.07 && (j.again ?? 1) >= 0.3 ? `, ${rival ?? 'someone'} may bet again` : j.price - need >= 0.07 && coming(hand, hand.toAct) ? ', hitting it wins more' : '';
+    out.push(['To call', `${close ? (j.chance >= need ? 'just enough' : 'not quite enough') : n <= 0 ? 'need very little' : n >= 10 ? 'need to win every time' : `need ${tenths(need)}`}${why}`]);
+  }
+  // The bet worth talking about: yours, the coach's, or else the likeliest to work.
+  const bets = j.options.filter((o) => o.action > 0);
+  const bet = bets.find((o) => o.action === taken) ?? bets.find((o) => o.action === j.best) ?? (j.toCall ? undefined : bets.sort((a, b) => b.worth - a.worth)[0]);
+  if (bet && (taken === undefined || taken > 0 || j.best > 0)) {
+    const { folds = 0, called = 0 } = bet;
+    const who = guess ? 'a careful player' : rival ?? (j.players > 2 ? 'everyone' : 'the other player');
+    const need = pays(j, bet.action);
+    const [often, enough] = [Math.round(folds * 10), Math.max(1, Math.round(need * 10))];
+    const chosen = bet.action === j.best;
+    const does = often ? `${who} folds ${tenths(folds)}` : `${who} hardly ever folds`;
+    // With a weak hand it's about whether they fold, and with a strong one about what happens when they don't.
+    const says = strong(bet) || (!chosen && often >= enough)
+      ? `you win ${tenths(called)} when called`
+      : chosen && folds <= need
+        ? `${does}, and new cards can help`
+        : often === enough ? `${does}, just enough` : `${does}, need ${enough}${often ? '' : ' in 10'}`;
+    out.push([hand.high ? 'If you raise' : 'If you bet', says]);
+  }
+  return out;
 }
 
 /** Why the best choice is best, in a breath. `taken` is what was chosen instead. */

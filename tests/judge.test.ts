@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, parse, without } from '../src/core/cards.ts';
-import { actionLabel, against, because, habitOf, praise } from '../src/core/explain.ts';
+import { actionLabel, against, because, habitOf, praise, weigh } from '../src/core/explain.ts';
 import { CALL, DUEL, FOLD, Hand, replay, RIVER, type Action, type Start } from '../src/core/hand.ts';
-import { equity, judge, verdict, type Judgement } from '../src/core/judge.ts';
+import { enough, equity, judge, needed, strong, verdict, type Judgement } from '../src/core/judge.ts';
 import { coming } from '../src/core/outs.ts';
 import { OPENING, openingCards, openingMove } from '../src/core/opening.ts';
 import { decide, PLAYERS, STEADY } from '../src/core/players.ts';
@@ -256,5 +256,49 @@ describe('the coach', () => {
     const last = judge({ start: { stacks: [40, 10], button: 1, cards: parse('Jh Ts As Kd 9c 8c 3h 2s 5d') }, actions: [10], styles: [undefined, PLAYERS.sam.style] });
     const hand = replay({ stacks: [40, 10], button: 1, cards: parse('Jh Ts As Kd 9c 8c 3h 2s 5d') }, [10]);
     for (const best of [FOLD, last.best]) expect(because(hand, { ...last, best })).not.toMatch(/again/);
+  });
+  it('shows a bar that never argues with the advice', () => {
+    const random = seeded(31);
+    let paid = 0;
+    for (let g = 0; g < 14; g++) {
+      const who = [PLAYERS.kit, PLAYERS.alex][g % 2]!;
+      const start = { stacks: [who.chips, who.chips], button: g % 4 < 2 ? 0 : 1, cards: draw(DECK, 9, random) };
+      const hand = new Hand(start);
+      const actions: Action[] = [];
+      while (!hand.over) {
+        if (hand.toAct === 0 && hand.board.length) {
+          const j = judge({ start, actions, styles: [undefined, who.style] });
+          expect(j.held).toBeLessThanOrEqual(j.chance + 1e-9);
+          if (hand.board.length === 5) expect(j.held).toBeCloseTo(j.chance, 6);
+          // How often they fold is only offered as a reason when it is one.
+          const [, folds, need] = weigh(hand, j, { rival: who.name }).at(-1)![1].match(/folds (\d) in 10, need (\d)/) ?? [];
+          if (folds && need) expect(Number(folds) > Number(need), 'folding enough').toBe(j.best > 0);
+          for (const [about, says] of weigh(hand, j, { rival: who.name })) expect(says.split(' ').length, `${about} ${says}`).toBeLessThanOrEqual(9);
+          if (hand.toCall) {
+            paid++;
+            // Short of the mark it's never a call; past it, never a fold.
+            if (j.best === CALL) expect(j.chance).toBeGreaterThanOrEqual(needed(hand, j) - 1e-9);
+            if (j.best === FOLD) expect(j.chance).toBeLessThanOrEqual(needed(hand, j) + 1e-9);
+            const best = j.options.find((o) => o.action === j.best)!;
+            // Raising with nothing has to pay for itself.
+            if (best.action > 0 && !strong(best)) { expect(best.folds).toBeGreaterThan(enough(j, best.action)); expect(best.worth).toBeGreaterThan(0.5); }
+          }
+        }
+        const a = decide(hand, hand.toAct ? who.style : STEADY, hand.board.length ? strengths(hand.board) : undefined, random);
+        actions.push(a);
+        hand.act(a);
+      }
+    }
+    expect(paid).toBeGreaterThan(3);
+  });
+  it('raises Kit with nothing when folding is all Kit will do, and says what it hangs on', () => {
+    const question = { start: { stacks: [60, 60], button: 1, cards: parse('Qs 6d Td Jc 8h 2d Ah 5c 7s') }, actions: [CALL, CALL, CALL, 3], styles: [undefined, PLAYERS.kit.style] };
+    const [j, hand] = [judge(question), replay(question.start, question.actions)];
+    expect(j.best).toBeGreaterThan(0);
+    expect(weigh(hand, j, { rival: 'Kit' }).map(([about]) => about)).toEqual(['Your chance', 'To call', 'If you raise']);
+    expect(weigh(hand, j, { rival: 'Kit' })[2]![1]).toMatch(/^Kit folds \d in 10, need \d$/);
+    expect(judge({ ...question, guess: true }).best).toBeLessThanOrEqual(CALL);
+    // Nobody knows how a friend plays, and the hint doesn't pretend to.
+    expect(weigh(hand, j, { rival: 'Ann', guess: true })[2]![1]).toMatch(/^a careful player folds/);
   });
 });
