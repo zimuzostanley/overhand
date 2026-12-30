@@ -143,7 +143,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     (p.board.length || practice) ? h('div', { class: 'ask-buttons' },
       p.board.length ? button('Previous street', () => change({ hole: p.hole, board: p.board.slice(0, p.board.length === 3 ? 0 : -1) })) : null,
       practice ? button('Reset to original', reset) : null) : null,
-    counting(p, odds, earlier, change, prompt),
+    counting(p, odds, earlier, change, prompt, topic.target),
   ] : [
     h('p', null, 'Counting starts with two private cards. Try a flush draw with two hearts in your hand and two on the flop.'),
     button('Try a practice flop', () => change(position(parse('Ah 7h'), parse('9h 2h 4c'))!), 'primary'),

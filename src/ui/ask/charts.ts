@@ -3,6 +3,7 @@ import { count, hit, pct, price, street as streetName, value, type Equity, type 
 import { draw, fair } from '../../core/random.ts';
 import { cardRow, suit } from '../cards.ts';
 import { h, onCleanup, signal, type Child, type Signal } from '../dom.ts';
+import { combined, saveDrill } from './practice.ts';
 import { formula } from './format.ts';
 
 const percent = (x: number) => pct(x).replace('%', '\\%');
@@ -80,13 +81,12 @@ function markedDeck(seen: Card[], marked: readonly Card[], choose: (card: Card) 
   return [deck, h('div', { class: 'ask-buttons' }, toggle, text)];
 }
 
-export function counting(p: Position, odds: () => Equity | undefined, earlier: { stage: Position; result: () => Equity | undefined }[], change: (p: Position) => void, ask: (question: string) => void) {
+export function counting(p: Position, odds: () => Equity | undefined, earlier: { stage: Position; result: () => Equity | undefined }[], change: (p: Position) => void, ask: (question: string) => void, initial = 'All') {
   const { unseen, next, groups, opponents, best } = count(p);
   const drawsToFive = ['Straight', 'Flush', 'Straight flush'].flatMap(k => groups.get(k) ?? []);
-  const combined = 'Straight or flush';
   const targets = new Map(groups);
   if (groups.has('Straight') && groups.has('Flush')) targets.set(combined, drawsToFive);
-  const selected = signal('All');
+  const selected = signal(targets.has(initial) ? initial : 'All');
   const street = p.board.length;
   const deal = (first?: Card) => {
     const pool = unseen.filter(c => c !== first);
@@ -107,7 +107,7 @@ export function counting(p: Position, odds: () => Equity | undefined, earlier: {
       () => selected() === combined
         ? tip(drawsToFive.length + ' different cards. Count the straight flush cards once, even though they complete both draws.')
         : tip(marked().length ? marked().length + ' in green. ' + (selected() === 'All' ? 'Each makes a stronger kind of hand in one card. Pairs or trips made only on the board don’t count here.' : 'Each makes ' + selected().toLowerCase() + ' your strongest category on the next card.') : 'No single card improves your hand category in this count.'),
-      h('div', { class: 'ask-buttons' }, button('Deal a practice ' + nextName, () => deal(), 'primary')),
+      h('div', { class: 'ask-buttons' }, button('Deal a practice ' + nextName, () => deal(), 'primary'), saveDrill(p, selected)),
       tip('Or tap any unseen card to try it' + (street ? '.' : ' with two other random cards.') + ' This leaves your real hand alone.'),
     ) : box(h('h3', null, 'No more cards to come'), tip('The river is the fifth and last shared card. Use the best five from the seven available. You may use both, one or neither of your own cards.'), cardRow(best)),
     next ? () => {

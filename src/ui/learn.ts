@@ -1,4 +1,5 @@
 // The lessons: something to look at, a few words, and now and then a question.
+import { drills } from './ask/practice.ts';
 import { askButton, fromTable, pickCard, type Topic } from './ask/entry.ts';
 import { chartCell, DECK, parse, rankName, RANKS, without, type Card } from '../core/cards.ts';
 import { position } from '../core/study.ts';
@@ -29,7 +30,7 @@ export const lessonNote = (l: Lesson): string => (finished(l) ? 'Done' : lessonS
 
 export function learnScreen(): Child {
   const parts = [...new Set(LESSONS.map((l) => l.part))];
-  return h('div', { class: 'page' }, h('div', { class: 'page-head' }, h('h1', null, 'Learn'), askButton(() => ({ example: true, cards: position(parse('Ah 7h'), parse('9h 2h 4c')) }), 'Try the odds')), h('div', { class: 'columns' }, parts.map((part) => h('section', null, h('h2', { class: 'part' }, part), LESSONS.filter((l) => l.part === part).map((l) => row(`#lesson-${l.id}`, l.title, () => lessonNote(l))), part === 'Where it comes from' ? row('#words', 'Poker words', 'What they mean, and why they’re called that') : null))));
+  return h('div', { class: 'page' }, h('div', { class: 'page-head' }, h('h1', null, 'Learn'), askButton(() => ({ example: true, cards: position(parse('Ah 7h'), parse('9h 2h 4c')) }), 'Try the odds')), drills, h('div', { class: 'columns' }, parts.map((part) => h('section', null, h('h2', { class: 'part' }, part), LESSONS.filter((l) => l.part === part).map((l) => row(`#lesson-${l.id}`, l.title, () => lessonNote(l))), part === 'Where it comes from' ? row('#words', 'Poker words', 'What they mean, and why they’re called that') : null))));
 }
 
 /** Every word, what it means and its story. */

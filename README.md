@@ -66,3 +66,7 @@ It's a folder of static files, so any web host will do.
 npm run build && npx -p node@22 -p wrangler wrangler pages deploy --branch main
 npx playwright test -c playwright.live.config.ts   # the browser tests, against the live site
 ```
+
+### Counting drills
+
+In **Ask → Count cards**, choose the cards to count and select **Save drill to Learn**. The browser keeps only the two visible private cards, the visible shared cards and the count category. Open Learn to test yourself, review the marked cards, or remove a drill. Practice runs locally and needs no AI connection.

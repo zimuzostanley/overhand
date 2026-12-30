@@ -10,6 +10,7 @@ export interface Topic {
   chips?: { pot: number; call: number };
   focus?: Card;
   example?: boolean;
+  target?: string;
 }
 
 /** Project the table exactly as drawn. In particular, .board alone can include

@@ -146,3 +146,27 @@ for (const [name, host, id] of [['OpenAI', 'api.openai.com', 'gpt-5'], ['Claude'
     expect(requests).toBe(2);
   });
 }
+
+test('save and replay a local count with the same target after reload', async ({page})=>{
+  const sent: string[] = [];
+  page.on('request',r=>{ if(r.method()==='POST') sent.push(r.url()); });
+  await page.goto('/#lesson-outs');
+  await ask(page);
+  await button(page,'Count cards').click();
+  await button(page,'Flush · 9').click();
+  await button(page,'Save drill to Learn').click();
+  await expect(button(page,'Remove from Learn')).toBeVisible();
+  await page.goto('/#learn');
+  await page.reload();
+  await page.locator('.saved-drill summary').click();
+  await page.getByLabel('Your count').fill('9');
+  await page.getByRole('button',{name:'Check count'}).click();
+  await expect(page.locator('.saved-drill [role=status]')).toContainText('Correct9 of 47 unseen cards · 19.1%');
+  await page.getByRole('button',{name:'Review count'}).click();
+  await expect(button(page,'Flush · 9')).toHaveAttribute('aria-pressed','true');
+  await page.reload();
+  await page.locator('.saved-drill summary').click();
+  await page.getByRole('button',{name:'Remove drill'}).click();
+  await expect(page.locator('.saved-drill')).toHaveCount(0);
+  expect(sent).toEqual([]);
+});
