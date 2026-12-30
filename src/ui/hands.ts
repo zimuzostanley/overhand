@@ -1,4 +1,5 @@
 // Hands you've played, and going back over one.
+import { askButton, fromTable, pickCard } from './ask/entry.ts';
 import { actionDone, actionLabel, doing, HABITS } from '../core/explain.ts';
 import type { Action } from '../core/hand.ts';
 import { verdict, type Judgement } from '../core/judge.ts';
@@ -69,6 +70,7 @@ export function reviewScreen(id: string): Child {
   onCleanup(() => removeEventListener('keydown', onKey));
   stayAwake();
 
+  const topic = () => fromTable({ ...p, actions: p.actions.slice(0, at()) });
   const panel = (): Child => {
     const i = at();
     const hand = handAt(p, i);
@@ -102,8 +104,8 @@ export function reviewScreen(id: string): Child {
 
   return h(
     'div',
-    { class: 'study' },
-    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'All hands', '#hands'), h('h1', null, titleOf(p)), h('span', { class: 'count' }, () => (which() >= 0 ? `Mistake ${which() + 1} of ${mistakes.length}` : '')))),
+    { class: 'study', onclick: pickCard(topic) },
+    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'All hands', '#hands'), h('h1', null, titleOf(p)), h('span', { class: 'count' }, () => (which() >= 0 ? `Mistake ${which() + 1} of ${mistakes.length}` : '')), askButton(topic))),
     h(
       'div',
       { class: 'study-board' },

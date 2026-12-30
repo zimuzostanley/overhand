@@ -1,4 +1,5 @@
 // Playing with friends, each on their own phone.
+import { askButton, fromTable, pickCard } from './ask/entry.ts';
 import { encode } from 'uqr';
 import { parse } from '../core/cards.ts';
 import type { Action } from '../core/hand.ts';
@@ -493,6 +494,7 @@ function table(room: string, link: Connection, leave: () => void): Child {
   document.addEventListener('visibilitychange', retitle);
   onCleanup(() => document.removeEventListener('visibilitychange', retitle));
 
+  const topic = () => fromTable(round(), dealt());
   const board = () => {
     const r = round();
     const n = dealt();
@@ -514,8 +516,8 @@ function table(room: string, link: Connection, leave: () => void): Child {
   };
   return h(
     'div',
-    { class: 'study play' },
-    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'Leave the table', '#today'), h('h1', null, () => (two() ? `You and ${nameOfPlace(1)}` : `You and ${view().people.length - 1} friends`)), h('span', { class: 'count' }, () => `Hand ${view().deal?.count}`), iconButton('order', 'What beats what', look, looking))),
+    { class: 'study play', onclick: pickCard(topic) },
+    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'Leave the table', '#today'), h('h1', null, () => (two() ? `You and ${nameOfPlace(1)}` : `You and ${view().people.length - 1} friends`)), h('span', { class: 'count' }, () => `Hand ${view().deal?.count}`), askButton(topic), iconButton('order', 'What beats what', look, looking))),
     h('div', { class: 'study-board' }, board),
     h('div', { class: 'study-side' }, panel),
     buttonBar(buttons, () => { round(); sizing(); looking(); dealt(); }),

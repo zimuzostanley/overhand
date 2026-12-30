@@ -6,7 +6,27 @@ Learn Texas hold'em by playing it, starting from nothing. Three practice hands s
 
 https://overhandpoker.pages.dev
 
-Runs entirely in the browser. No accounts, no AI key, no money.
+The practice table, built-in hints, lessons and odds tools work without an account or key. All chips are for practice.
+
+## Asking about a hand
+
+Choose **Ask** at the table, in a replay or in a lesson. Tap one of your cards or a shared card for a question about it. **Learn → Try the odds** opens a practice example.
+
+- **Count cards** marks the unseen cards that immediately improve your hand category. Select a category and choose **Count with me** to step through them. Deal a practice street or tap an unseen card. The practice deck is generated from the visible cards and never reads the next card in the real deal.
+- **Pot odds** changes the pot, call cost and your estimated share independently. The break-even share is the call divided by the final pot. The example assumes no further betting, fees or side pots.
+- The chart compares your share against a single uniformly random rival at each street. Preflop uses the starting-hand estimates. From the flop onwards a worker counts all remaining boards and rival pairs with half credit for ties. The table hint also considers how the actual players bet, so its answer can differ.
+
+## Optional AI
+
+In **Settings → Ask the coach** or **Ask → AI settings**, connect a Claude, OpenAI or Gemini API key or use **My computer**. API keys stay in this browser and go directly to their providers. API usage may cost money. The active choice is shown beside the question box. If a request fails, switch manually. No other provider is tried automatically.
+
+For a subscription, sign in on your computer with `codex login` or `claude auth login`. With Node.js 22 or later, [download the shared helper](https://overlearn.overboard.workers.dev/overlearn-local.mjs), run `node overlearn-local.mjs`, and keep the terminal open. Open the private Overhand link it prints in Chrome and select the program. Allow local network access if prompted. Each person runs their own helper. An older download may need replacing to support Overhand.
+
+For another device on your Tailscale account, use `OVERLEARN_TAILSCALE_LOGIN=you@example.com node overlearn-local.mjs --tailscale` on Linux with your own login and MagicDNS. Check the computer name before connecting. The pairing is remembered on this site until **Disconnect computer**. A same-computer code lasts only for this helper session and browser tab.
+
+The AI receives your question and recent conversation, plus the public lesson or your two cards, shared cards and counts derived from them. It receives no game log, opponent cards, future deal or room credentials. Asking about the price uses the amounts shown in the editable question. Chats stay in memory for this page. The provider receives the context when you send, including previous messages if you switch providers.
+
+## Development
 
 ```
 npm install

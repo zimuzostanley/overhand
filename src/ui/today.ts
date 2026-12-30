@@ -1,3 +1,4 @@
+import { connection } from './ask/setup.ts';
 import { cardRow } from './cards.ts';
 import { parse } from '../core/cards.ts';
 import { OPENING } from '../core/opening.ts';
@@ -99,6 +100,7 @@ export const optionsScreen = (): Child =>
     h(
       'div',
       { class: 'group narrow' },
+      h('section', { class: 'stack' }, h('h2', null, 'Ask the coach'), connection()),
       field('Stop me before a mistake', [['on', 'Yes'], ['off', 'No']], () => settings().coach, (coach) => ({ coach })),
       field<Seats>('Players at the big table', [['4', '4'], ['6', '6']], () => settings().seats, (seats) => ({ seats })),
       field<Theme>('Colours', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], () => settings().theme, (theme) => ({ theme })),

@@ -1,5 +1,7 @@
 // The lessons: something to look at, a few words, and now and then a question.
+import { askButton, fromTable, pickCard, type Topic } from './ask/entry.ts';
 import { chartCell, DECK, parse, rankName, RANKS, without, type Card } from '../core/cards.ts';
+import { position } from '../core/study.ts';
 import { makeDrill, type Drill, type DrillKind } from '../core/drills.ts';
 import { KINDS, kindOf, score } from '../core/evaluate.ts';
 import { percent } from '../core/explain.ts';
@@ -27,7 +29,7 @@ export const lessonNote = (l: Lesson): string => (finished(l) ? 'Done' : lessonS
 
 export function learnScreen(): Child {
   const parts = [...new Set(LESSONS.map((l) => l.part))];
-  return h('div', { class: 'page' }, h('div', { class: 'page-head' }, h('h1', null, 'Learn')), h('div', { class: 'columns' }, parts.map((part) => h('section', null, h('h2', { class: 'part' }, part), LESSONS.filter((l) => l.part === part).map((l) => row(`#lesson-${l.id}`, l.title, () => lessonNote(l))), part === 'Where it comes from' ? row('#words', 'Poker words', 'What they mean, and why they’re called that') : null))));
+  return h('div', { class: 'page' }, h('div', { class: 'page-head' }, h('h1', null, 'Learn'), askButton(() => ({ example: true, cards: position(parse('Ah 7h'), parse('9h 2h 4c')) }), 'Try the odds')), h('div', { class: 'columns' }, parts.map((part) => h('section', null, h('h2', { class: 'part' }, part), LESSONS.filter((l) => l.part === part).map((l) => row(`#lesson-${l.id}`, l.title, () => lessonNote(l))), part === 'Where it comes from' ? row('#words', 'Poker words', 'What they mean, and why they’re called that') : null))));
 }
 
 /** Every word, what it means and its story. */
@@ -36,7 +38,7 @@ export const wordsScreen = (): Child =>
     'div',
     { class: 'page' },
     h('div', { class: 'page-head settings-head words-head' }, iconLink('back', 'Learn', '#learn'), h('h1', null, 'Poker words')),
-    h('div', { class: 'columns' }, WORDS.map(({ part, words }) => h('section', null, h('h2', { class: 'part' }, part), h('dl', { class: 'words' }, words.map((w) => h('div', null, h('dt', null, w.word), h('dd', null, w.means), h('dd', { class: 'muted' }, w.story))))))),
+    h('div', { class: 'columns' }, WORDS.map(({ part, words }) => h('section', null, h('h2', { class: 'part' }, part), h('dl', { class: 'words' }, words.map((w) => h('div', null, h('dt', null, w.word, askButton(() => ({ lesson: w.word + ' — ' + w.means }))), h('dd', null, w.means), h('dd', { class: 'muted' }, w.story))))))),
   );
 
 const roundOf = (s: Script, at: number): Round => ({ id: 'lesson', players: s.players, start: { stacks: s.stacks ?? [BUY_IN, ...s.players.map(() => BUY_IN)], button: s.button, cards: parse(s.cards) }, actions: s.actions.slice(0, at) });
@@ -299,6 +301,25 @@ export function lessonScreen(id: string): Child {
   onCleanup(() => removeEventListener('keydown', onKey));
   stayAwake();
 
+  const topic = (): Topic => {
+    const f = frame(), d = drill();
+    const lessonText = (f ? [f.head, f.say] : d ? [d.q.ask, d.answer() === undefined ? '' : d.q.why] :
+      turn() ? [turn()?.ask] : [step().head, step().say]).filter(Boolean).join(' ');
+    const context = { lesson: lesson.title + ' — ' + lessonText };
+    if (d && !f) return { ...context, cards: position(d.q.hands?.[0] ?? [], d.q.board ?? []) };
+    const s = f?.show ?? show();
+    if (!s) return context;
+    if ('table' in s) return { ...fromTable(roundOf(s.table, turn() && !f ? s.at - 1 : s.at)), ...context };
+    if ('deck' in s) return { ...context, cards: position(parse(s.deck.yours), parse(s.deck.middle)) };
+    if ('rows' in s) {
+      const own = s.rows.find(r => r.label === 'Yours');
+      const shared = s.rows.find(r => r.label === 'In the middle');
+      if (own) return { ...context, cards: position(parse(own.cards), parse(shared?.cards ?? '')) };
+      return { lesson: context.lesson + ' ' + s.rows.map(r => [r.label, r.cards].join(' ')).join('. ') };
+    }
+    return context;
+  };
+
   const picture = (): Child => {
     const f = frame();
     if (f) return look(f.show);
@@ -339,8 +360,8 @@ export function lessonScreen(id: string): Child {
   const ending = id === 'seven' || !after ? { text: 'Play a hand', href: '#today' } : { text: after.title, href: `#lesson-${after.id}` };
   return h(
     'div',
-    { class: 'study' },
-    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'All lessons', '#learn'), h('h1', null, lesson.title))),
+    { class: 'study', onclick: pickCard(topic) },
+    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'All lessons', '#learn'), h('h1', null, lesson.title), askButton(topic))),
     h('div', { class: 'study-board' }, picture, h('div', { class: 'place' }, iconButton('back', 'Previous step', back), h('div', { class: 'place-mid progress' }, h('i', { style: () => `--done:${((at() + 1) / steps.length) * 100}%` }), () => `${at() + 1} of ${steps.length}`))),
     h('div', { class: 'study-side' }, words),
     h('div', { class: 'study-bar' }, () => (turn() ? null : last() && ended() ? primary(ending.text, () => { location.hash = ending.href; }) : primary('Next', forward))),

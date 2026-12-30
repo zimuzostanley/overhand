@@ -1,5 +1,6 @@
 import '@fontsource-variable/hanken-grotesk/wght.css';
 import './app.css';
+import { takeLink } from './ask/computer.ts';
 import { effect, h, root, signal, type Child } from './dom.ts';
 import { PLAYERS, type PlayerId } from '../core/players.ts';
 import { friendScreen } from './friend.ts';
@@ -82,6 +83,7 @@ effect(() => {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', isDark ? '#0f1316' : '#ffffff');
 });
 
+takeLink();
 const app = document.getElementById('app');
 if (!app) throw new Error('No #app');
 try {

@@ -1,4 +1,5 @@
 // The table you play at.
+import { askButton, fromTable, pickCard } from './ask/entry.ts';
 import { comboOf, DECK } from '../core/cards.ts';
 import { everyones, kindOf, score } from '../core/evaluate.ts';
 import { actionLabel, missedBluff, praise as praiseFor } from '../core/explain.ts';
@@ -421,6 +422,7 @@ export function playScreen(who?: PlayerId): Child {
   onCleanup(() => removeEventListener('keydown', onKey));
   stayAwake();
 
+  const topic = () => fromTable(round(), dealt());
   const board = () => {
     const r = round();
     const n = dealt();
@@ -452,8 +454,8 @@ export function playScreen(who?: PlayerId): Child {
   carryOn();
   return h(
     'div',
-    { class: 'study play' },
-    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'Leave the table', '#today'), h('h1', null, title), h('span', { class: 'count' }, () => (who && session().warmup === undefined ? `Hand ${session().count}` : '')), iconButton('order', 'What beats what', look, looking))),
+    { class: 'study play', onclick: pickCard(topic) },
+    h('div', { class: 'study-head' }, h('div', { class: 'bar-top' }, iconLink('back', 'Leave the table', '#today'), h('h1', null, title), h('span', { class: 'count' }, () => (who && session().warmup === undefined ? `Hand ${session().count}` : '')), askButton(topic), iconButton('order', 'What beats what', look, looking))),
     h('div', { class: 'study-board' }, board),
     h('div', { class: 'study-side' }, panel),
     bar,

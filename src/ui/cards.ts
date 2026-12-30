@@ -19,7 +19,7 @@ export function suit(s: number): SVGSVGElement {
 
 const red = (c: Card): string => (suitOf(c) === 1 || suitOf(c) === 2 ? ' red' : '');
 
-export const cardFace = (c: Card, cls = ''): HTMLElement => h('span', { class: `card${red(c)}${cls && ` ${cls}`}`, role: 'img', 'aria-label': cardName(c) }, h('b', null, rankMark(rankOf(c))), suit(suitOf(c)));
+export const cardFace = (c: Card, cls = ''): HTMLElement => h('span', { class: `card${red(c)}${cls && ` ${cls}`}`, role: 'img', 'data-card': c, 'aria-label': cardName(c) }, h('b', null, rankMark(rankOf(c))), suit(suitOf(c)));
 export const cardBack = (): HTMLElement => h('span', { class: 'card back', 'aria-hidden': 'true' });
 export const cardSpace = (): HTMLElement => h('span', { class: 'card space', 'aria-hidden': 'true' });
 

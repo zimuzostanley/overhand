@@ -1,5 +1,6 @@
 // What you can ask for on your turn: what to do and why, or what things
 // mean. Both stay shut until they're tapped.
+import { askButton, fromTable } from './ask/entry.ts';
 import { makers } from '../core/evaluate.ts';
 import { actionLabel, amountsMean, choices, type Meaning } from '../core/explain.ts';
 import type { Card } from '../core/cards.ts';
@@ -58,7 +59,7 @@ export function helpers({ sizing, note }: { readonly sizing: () => boolean; read
       };
       const help = (): Child => [explained(now, rival, sizing() ? amountsMean : choices), note() ? h('p', { class: 'say-note' }, note()?.text) : null];
       return [
-        h('div', { class: 'actions' }, toggle('hint', 'Hint', open === 'hint', flip('hint')), toggle('ask', 'Help', open === 'help', flip('help'))),
+        h('div', { class: 'actions' }, toggle('hint', 'Hint', open === 'hint', flip('hint')), toggle('ask', 'Help', open === 'help', flip('help')), askButton(() => fromTable(r))),
         open === 'hint' ? hint() : open === 'help' ? help() : null,
       ];
     },

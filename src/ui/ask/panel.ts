@@ -1,0 +1,209 @@
+import './panel.css';
+import { cardName, parse, type Card } from '../../core/cards.ts';
+import { count, equity, evidence, pct, position, street, type Equity, type Position } from '../../core/study.ts';
+import { cardFace } from '../cards.ts';
+import { h, onCleanup, root, signal, untracked, type Child } from '../dom.ts';
+import { choice, iconButton } from '../widgets.ts';
+import { button, counting, prices } from './charts.ts';
+import type { Topic } from './entry.ts';
+import { formatted } from './format.ts';
+import { active, answer, problem, type Turn } from './providers.ts';
+import { badge, connection } from './setup.ts';
+
+const instructions = String.raw`Teach Texas hold'em to a beginner using play chips. Use only the supplied cards, counts, lesson and the learner's words. No access to actual hidden or future cards, names, betting history or opponents' tendencies. Never invent them. Do not predict the real deal.
+Give the direct answer first, then a short worked example. Name the rule in plain English. For odds, identify the event, count unique favorable cards, explain the denominator, and show how it changes without replacement. Explain overlap and dirty outs when relevant. Differentiate improving, winning, and breaking even. The grouped cards are immediate category improvements assigned to their strongest category, not necessarily winning outs. The multi-draw number means seeing at least one of that fixed set. The showdown share includes half of ties against ONE uniformly random rival with no more betting. For call prices use cost divided by (current contestable pot including the bet plus cost). Label assumptions. Do not infer a bet amount from cards.
+Use short paragraphs, **bold** and numbered steps where useful. Write equations in LaTeX between \( and \) or \[ and \]. No HTML, links, markdown tables or code fences. Keep answers under 220 words unless asked for more detail.`;
+
+type Tab = 'Ask' | 'Count cards' | 'Pot odds' | 'AI';
+interface Conversation { turns: Turn[]; draft: string }
+const recent = new Map<string, Conversation>();
+
+function calculate(p: Position) {
+  const result = signal<Equity | undefined>(undefined);
+  if (p.board.length !== 3) result.set(equity(p));
+  else {
+    // More than a million comparisons on the flop. Never block dealing or typing.
+    try {
+      const worker = new Worker(new URL('./equity.worker.ts', import.meta.url), { type: 'module' });
+      onCleanup(() => worker.terminate());
+      worker.onmessage = (e: MessageEvent<Equity>) => { worker.terminate(); result.set(e.data); };
+      worker.onerror = () => { worker.terminate(); result.set(equity(p)); };
+      worker.postMessage(p);
+    } catch { result.set(equity(p)); }
+  }
+  return result;
+}
+
+function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: number, change: (p: Position) => void, reset: () => void, close: () => void): Child {
+  if (practice) topic = {};
+  const odds = p ? calculate(p) : signal<Equity | undefined>(undefined);
+  const tab = signal<Tab>(practice || topic.example ? 'Count cards' : 'Ask');
+  const key = JSON.stringify([p?.hole, p?.board, topic.lesson, practice, topic.example, topic.chips]);
+  const thread = recent.get(key) ?? { turns: [], draft: '' };
+  recent.set(key, thread);
+  if (recent.size > 24) recent.delete(recent.keys().next().value!);
+  const turns = signal<Turn[]>(thread.turns);
+  const pending = signal(false);
+  const error = signal('');
+  let job: AbortController | undefined;
+  onCleanup(() => job?.abort());
+  const field = h('textarea', { rows: 2, maxlength: 3000, 'aria-label': 'Question', placeholder: 'Ask about the cards, odds or rules…',
+    oninput: () => { thread.draft = field.value; },
+    onkeydown: (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void send(); }
+    },
+  });
+  field.value = thread.draft;
+  const messages = h('div', { class: 'ask-log stack', role: 'log', 'aria-label': 'Conversation' },
+    () => turns().map(t => h('div', { class: t.role === 'user' ? 'ask-user' : 'ask-answer' }, t.role === 'user' ? t.text : formatted(t.text))),
+    () => pending() ? h('p', { class: 'note', role: 'status' }, 'Asking ' + badge() + '…') : null,
+    () => error() && h('p', { class: 'problem', role: 'alert' }, error()),
+  );
+  function prompt(question: string) {
+    field.value = thread.draft = question;
+    tab.set('Ask');
+    field.focus();
+  }
+  function end() {
+    requestAnimationFrame(() => { if (messages.isConnected) messages.lastElementChild?.scrollIntoView({ block: 'nearest' }); });
+  }
+  async function send() {
+    const text = field.value.trim();
+    if (pending.peek() || !text || (p && !odds.peek())) return;
+    const provider = untracked(active);
+    if (!provider) return tab.set('AI');
+    const current = job = new AbortController();
+    const previous = thread.turns;
+    const question: Turn[] = [...previous, { role: 'user', text }];
+    pending.set(true);
+    error.set('');
+    turns.set(question);
+    field.value = thread.draft = '';
+    end();
+    try {
+      const info = {
+        lesson: topic.lesson,
+        source: practice ? 'Hypothetical practice deal' : topic.example ? 'Example' : 'Current view',
+        cards: p ? evidence(p, odds.peek()!) : undefined,
+        earlierPotSharesAgainstOneRandomHand: earlier.map(({ stage, result }) => ({
+          street: street(stage), share: result.peek() ? pct(result.peek()!.share) : undefined,
+        })),
+      };
+      const result = await answer(provider, instructions + '\n\n' + JSON.stringify(info), question.slice(-13), current.signal);
+      current.signal.throwIfAborted();
+      thread.turns = [...question, { role: 'assistant' as const, text: result }].slice(-20);
+      turns.set(thread.turns);
+    } catch (e) {
+      turns.set(previous);
+      if (!field.value) field.value = thread.draft = text;
+      error.set(current.signal.aborted ? 'Stopped.' : problem(provider, e));
+    } finally {
+      pending.set(false);
+      end();
+    }
+  }
+  const focus = (card: Card) => prompt('How does the ' + cardName(card) + ' affect my hand and the odds?');
+  const cards = (list: readonly Card[], added = 0) => h('div', { class: 'cards' }, list.map((c, i) =>
+    h('button', { type: 'button', class: 'ask-card', 'aria-label': 'Ask about the ' + cardName(c), onclick: () => focus(c) },
+      cardFace(c, i >= list.length - added ? 'fresh' : ''))));
+  const earlier = p ? [0, 3, 4].filter(n => n < p.board.length).map(n => {
+    const stage = { hole: p.hole, board: p.board.slice(0, n) };
+    return { stage, result: calculate(stage) };
+  }) : [];
+  const layout = p ? h('div', { class: 'ask-cards' },
+    h('div', null, h('span', null, 'Yours'), cards(p.hole)),
+    h('div', null, h('span', null, street(p)), p.board.length ? cards(p.board, fresh) : h('p', null, 'No shared cards yet')),
+  ) : null;
+  const prompts = [
+    ...(topic.lesson ? ['Explain this in simpler words.'] : []),
+    ...(p ? ['How do I count my outs?', 'What could beat me?', 'Which cards count and why?'] : ['How does a hand work?', 'How do I count outs?']),
+    'When can I check, bet or fold?',
+  ];
+  const chat = h('section', { class: 'ask-chat' },
+    h('div', { class: 'ask-scroll stack' },
+      () => !turns().length && [
+        topic.lesson ? h('p', { class: 'ask-quote' }, topic.lesson) : null,
+        h('h3', null, 'What would you like to understand?'),
+        h('div', { class: 'ask-buttons' }, prompts.map(q => button(q, () => prompt(q)))),
+        h('p', { class: 'note' }, 'Your provider gets this chat and the lesson or visible cards with their counts. Hidden cards stay private.'),
+      ],
+      messages,
+      () => turns().length && !pending() ? button('Clear chat', () => { thread.turns = []; turns.set([]); error.set(''); }, 'ask-link') : null,
+    ),
+    h('form', { class: 'ask-compose', onsubmit: (e: Event) => { e.preventDefault(); void send(); } }, field,
+      h('div', { class: 'ask-buttons' },
+        h('button', { type: 'button', class: 'ask-link', disabled: pending, onclick: () => tab.set('AI') }, badge),
+        () => pending() ? button('Stop', () => job?.abort()) : !active() ? button('Connect AI', () => tab.set('AI'), 'primary') :
+          h('button', { type: 'submit', class: 'primary', disabled: () => !!p && !odds() }, 'Send'),
+      ),
+    ),
+  );
+  const oddsPanel = h('div', { class: 'ask-scroll stack' }, prices(practice ? undefined : topic.chips, odds, prompt));
+  const countPanel = h('div', { class: 'ask-scroll stack' }, p ? [
+    (p.board.length || practice) ? h('div', { class: 'ask-buttons' },
+      p.board.length ? button('Previous street', () => change({ hole: p.hole, board: p.board.slice(0, p.board.length === 3 ? 0 : -1) })) : null,
+      practice ? button('Reset to original', reset) : null) : null,
+    counting(p, odds, earlier, change, prompt),
+  ] : [
+    h('p', null, 'Counting starts with two private cards. Try a flush draw with two hearts in your hand and two on the flop.'),
+    button('Try a practice flop', () => change(position(parse('Ah 7h'), parse('9h 2h 4c'))!), 'primary'),
+  ]);
+  const switchTo = (next: Tab) => {
+    if (next === 'AI' && pending.peek()) return;
+    tab.set(next);
+    if (next === 'Ask') end();
+  };
+  if (!practice && topic.focus !== undefined) {
+    field.value = thread.draft = 'How does the ' + cardName(topic.focus) + ' affect my hand and the odds?';
+  }
+  return [
+    h('header', null, h('h2', { id: 'ask-title' }, practice ? 'Practice deal' : topic.example ? 'Example hand' : 'Ask the coach'),
+      h('button', { class: 'ask-link', type: 'button', disabled: pending, onclick: () => switchTo('AI') }, 'AI settings'),
+      iconButton('close', 'Close coach', close)),
+    layout,
+    p ? h('p', { class: 'ask-holding' }, count(p).holding, () => { const e = odds(); return e ? ' · ' + pct(e.share) + ' share vs one random hand' : ' · Counting…'; }) : null,
+    choice<Tab>('Study tools', [['Ask', 'Ask'], ['Count cards', 'Count cards'], ['Pot odds', 'Pot odds']], tab, switchTo),
+    () => {
+      if (tab() === 'AI') return h('div', { class: 'ask-scroll' }, connection(() => switchTo('Ask')));
+      if (tab() === 'Ask') return chat;
+      return tab() === 'Count cards' ? countPanel : oddsPanel;
+    },
+  ];
+}
+
+export function show(topic: Topic) {
+  const dialog = h('dialog', { class: 'ask-dialog', 'aria-labelledby': 'ask-title', onkeydown: (e: KeyboardEvent) => e.stopPropagation() });
+  const view = signal({ p: topic.cards, practice: false, fresh: 0 });
+  const reset = () => view.set({ p: topic.cards, practice: false, fresh: 0 });
+  const change = (p: Position) => {
+    const before = view.peek().p;
+    view.set({ p, practice: true, fresh: Math.max(0, p.board.length - (before?.board.length ?? 0)) });
+  };
+  const close = () => dialog.close();
+  const [body, dispose] = root(() => h('div', { class: 'ask-body' }, () => {
+    const { p, practice, fresh } = view();
+    return study(topic, p, practice, fresh, change, reset, close);
+  }));
+  dialog.append(body);
+  document.body.append(dialog);
+  addEventListener('hashchange', close);
+  // Phone keyboards shrink the visual viewport even if 100dvh stays put.
+  const viewport = window.visualViewport;
+  const fit = () => {
+    if (!viewport || viewport.scale !== 1) return;
+    dialog.style.maxHeight = viewport.height + 'px';
+    dialog.style.top = viewport.offsetTop + 'px';
+    dialog.style.bottom = Math.max(0, innerHeight - viewport.offsetTop - viewport.height) + 'px';
+  };
+  viewport?.addEventListener('resize', fit);
+  viewport?.addEventListener('scroll', fit);
+  dialog.onclose = () => {
+    removeEventListener('hashchange', close);
+    viewport?.removeEventListener('resize', fit);
+    viewport?.removeEventListener('scroll', fit);
+    dispose();
+    dialog.remove();
+  };
+  fit();
+  dialog.showModal();
+}
