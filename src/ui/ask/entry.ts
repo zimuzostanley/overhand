@@ -1,4 +1,5 @@
 import { h } from '../dom.ts';
+import { iconButton } from '../widgets.ts';
 import { icon } from '../icons.ts';
 
 import type { Topic } from './topic.ts';
@@ -10,7 +11,7 @@ async function open(topic: Topic) {
     const { show } = await import('./panel.ts');
     if (route === location.hash && !document.querySelector('dialog[open]')) show(topic);
   } catch {
-    const error = h('p', { class: 'problem', role: 'alert' }, 'Could not open Ask. Check your connection and try again.');
+    const error = h('p', { class: 'problem', role: 'alert' }, 'Ask couldn’t open.', iconButton('retry', 'Try again', () => { error.remove(); void open(topic); }));
     document.querySelector('.study-side, .page')?.prepend(error);
     setTimeout(() => error.remove(), 6000);
   }

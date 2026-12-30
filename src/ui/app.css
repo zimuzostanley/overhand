@@ -472,3 +472,5 @@ h3 { margin: 0; font: var(--strong); }
 .saved-drill form { display:flex; gap: 12px; }
 .saved-drill input { width: 84px; color: inherit; font: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; }
 .saved-drill > div { padding-block: 12px; }
+
+.ask-setup .setup summary { cursor: pointer; padding-block: 10px; }

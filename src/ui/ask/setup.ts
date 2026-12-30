@@ -4,7 +4,7 @@ import { cancelLink, invited, paired } from './computer.ts';
 import { computerForm } from './computer-form.ts';
 import { active, companies, local, models, names, problem, save, setup, type Company } from './providers.ts';
 
-export const badge = () => {
+const badge = () => {
   const p = active();
   return p ? names[p] + (local(p) ? ' · My computer' : ' · API key') : 'No AI connected';
 };
@@ -54,7 +54,7 @@ export function connection(ready?: () => void) {
         save({ active: active === p ? null : active, keys: kept });
         refresh.set(refresh.peek() + 1);
       }) : null),
-      status, h('p', { class: 'note' }, 'Saved in this browser. Questions go directly to ' + companies[p] + ' and may use paid API credit. Changing tabs leaves the active provider in place.'),
+      status, h('p', { class: 'note' }, 'Stored here. ' + companies[p] + ' may charge for API use.'),
     );
   };
   const refresh = signal(0);

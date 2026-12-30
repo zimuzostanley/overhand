@@ -71,12 +71,12 @@ export async function request(target: string, provider: Program, signal: AbortSi
     res = await fetch(url, options);
   } catch {
     signal.throwIfAborted();
-    throw new Error('Could not reach your computer. Check the helper, allow local network access in Chrome' + (tail ? ' and check Tailscale.' : '.'));
+    throw new Error('Can’t reach your computer. Check the helper and local network access' + (tail ? ' on Tailscale.' : '.'));
   }
   if (res.status === 403) throw new Error(tail ? 'Check your Tailscale sign-in.' : 'Open the latest link from your computer.');
   const data: Reply = await res.json();
   if (!res.ok) throw new Error(data.error || 'Your computer could not answer.');
   if (context ? !Array.isArray(data.calls) || typeof data.text !== 'string' : data.ready !== true)
-    throw new Error('Update the helper on your computer and try again.');
+    throw new Error('Update your computer helper.');
   return data;
 }

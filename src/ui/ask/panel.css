@@ -48,10 +48,12 @@
 .ask-answer { display: grid; gap: var(--s2); overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); padding-block: var(--s2); }
 .ask-answer :is(ul,ol) { padding-left: var(--s4); margin: 0; }
 .ask-answer li + li { margin-top: var(--s2); }
-.ask-compose { flex: none; padding-block: var(--s2); border-top: 1px solid var(--line); }
-.ask-compose textarea { display: block; font: inherit; width: 100%; resize: none; color: var(--text); padding: var(--s2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.ask-compose .ask-buttons { margin-top: var(--s2); justify-content: space-between; }
-.ask-compose .ask-link { padding: 0; }
+.ask-compose { display: flex; align-items: center; gap: var(--s2); flex: none; padding-block: var(--s2); border-top: 1px solid var(--line); }
+.ask-compose textarea { flex: 1; min-width: 0; display: block; font: inherit; width: 100%; resize: none; color: var(--text); padding: var(--s2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.ask-compose .icon-button { border-radius: 50%; color: var(--on-accent); background: var(--accent); }
+.ask-body .icon-button:disabled { opacity: .45; cursor: default; }
+.ask-log .problem span { min-width: 0; overflow-wrap: anywhere; }
+.ask-body header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) {
   .ask-dialog { height: 100dvh; border-radius: 0; }
   .ask-body { --s4: 14px; }

@@ -4,9 +4,9 @@ export function computerForm(selected: Computer | undefined, save: (computer: Co
   const form = document.createElement('div');
   form.className = 'group computer';
   form.innerHTML = `
-    <p class="note">Use your signed-in account. Your question and the cards shown here go through your computer to the selected service.</p>
+    <p class="note">Your question and visible cards go to the selected AI through your computer.</p>
     <div class="setup">
-      <p class="note"><a href="https://overlearn.overboard.workers.dev/overlearn-local.mjs" rel="noreferrer">Download the helper</a> on your computer. Sign in with <code>codex login</code> or <code>claude auth login</code>. With Node.js 22 or later, run <code>node overlearn-local.mjs</code> in the download folder and open the Overhand link in Chrome.</p>
+      <details><summary>First-time setup</summary><p><a href="https://overlearn.overboard.workers.dev/overlearn-local.mjs" rel="noreferrer">Download the helper</a>. Sign in with <code>codex login</code> or <code>claude auth login</code>. In the download folder, run <code>node overlearn-local.mjs</code> with Node.js 22+. Open the private Overhand link in Chrome and allow local network access.</p></details>
       <input type="text" aria-label="Computer setup link" placeholder="Setup link or Tailscale name" autocomplete="off" autocapitalize="off" spellcheck="false">
     </div>
     <p class="note target"></p>
@@ -28,7 +28,7 @@ export function computerForm(selected: Computer | undefined, save: (computer: Co
   function draw() {
     const address = computer || readLink(field.value);
     setup.hidden = !!computer;
-    target.textContent = address ? 'Only continue if you recognise ' + label(address) + '. Allow local network access if prompted.' : '';
+    target.textContent = address ? address === paired() && !invited() ? label(address) : 'Only connect if you recognise ' + label(address) + '.' : '';
     forget.hidden = !computer;
     forget.textContent = invited() ? 'Cancel setup' : 'Disconnect computer';
     for (const button of choices.querySelectorAll('button'))
@@ -38,7 +38,7 @@ export function computerForm(selected: Computer | undefined, save: (computer: Co
     const address = computer || readLink(field.value);
     if (!address) {
       field.focus();
-      return show('Open the setup link or paste it here first.', true);
+      return show('Enter your setup link or Tailscale name.', true);
     }
     pending?.abort();
     const check = pending = new AbortController();
@@ -55,7 +55,7 @@ export function computerForm(selected: Computer | undefined, save: (computer: Co
       save(program);
     } catch (error) {
       if (!check.signal.aborted && form.isConnected)
-        show(error instanceof Error ? error.message : 'Could not check this computer.', true);
+        show(error instanceof Error ? error.message : 'Computer unavailable.', true);
     }
   }
   for (const program of Object.keys(programs) as Program[]) {

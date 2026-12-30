@@ -91,6 +91,7 @@ test('pairing, switching, cancellation and failure stay separate from saved API 
   await page.locator('.seat.you .card').first().click();
   const field = panel(page).getByLabel('Question');
   await expect(field).toHaveValue(/ace of spades/);
+  await expect(panel(page)).not.toContainText('ChatGPT via Codex');
   await field.pressSequentially(' fcrn');
   await field.press('Enter');
   await expect(panel(page).locator('strong').filter({ hasText: 'Pair' })).toBeVisible();
@@ -103,11 +104,14 @@ test('pairing, switching, cancellation and failure stay separate from saved API 
   await field.press('Enter');
   await expect(panel(page).getByRole('alert')).toContainText('weekly usage limit');
   await expect(field).toHaveValue('Count again.');
+  await expect(panel(page)).not.toContainText('My computer');
+  await field.fill('Unsent draft');
   waiting = true;
-  await field.press('Enter');
+  await button(page, 'Try again').click();
   await expect.poll(() => sent.length).toBe(5);
   await button(page, 'Stop').click();
   await expect(panel(page)).toContainText('Stopped.');
+  await expect(field).toHaveValue('Unsent draft');
   await button(page, 'Close coach').click();
   await expect(page.locator('.study-side')).toContainText('The bottom row is yours');
   expect(sent).toEqual(['codex', 'codex', 'claude-code', 'claude-code', 'claude-code']);

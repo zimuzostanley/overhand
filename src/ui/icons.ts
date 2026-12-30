@@ -1,4 +1,9 @@
 const PATHS = {
+  send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  bin: '<path d="M5 7h14M9.500 7V4.500h5V7M7 7l.8 12.500h8.400L17 7M10.500 10.500v5.500M13.500 10.500v5.500"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/>',
+  bookmark: '<path d="M6 20V4h12v16l-6-4z"/>',
+  marked: '<path d="M6 20V4h12v16l-6-4z" fill="currentColor"/>',
   today: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.700 16.300l-2.100 2.100"/><circle cx="12" cy="12" r="3.500"/>',
   hands: '<rect x="4" y="6" width="10" height="14" rx="1.500"/><path d="M9 6l.500-2.500 10 2-2.500 13.500-2.500-.500"/>',
   learn: '<path d="M12 6.500C10 5 7 4.500 4 5v13c3-.500 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.500-6 0-8 1.500zM12 6.500v13"/>',

@@ -1,6 +1,7 @@
 import './panel.css';
 import { cardName, parse, type Card } from '../../core/cards.ts';
 import { count, equity, evidence, pct, position, street, type Equity, type Position } from '../../core/study.ts';
+import { icon } from '../icons.ts';
 import { cardFace } from '../cards.ts';
 import { h, onCleanup, root, signal, untracked, type Child } from '../dom.ts';
 import { choice, iconButton } from '../widgets.ts';
@@ -8,7 +9,7 @@ import { button, counting, prices } from './charts.ts';
 import type { Topic } from './entry.ts';
 import { formatted } from './format.ts';
 import { active, answer, problem, type Turn } from './providers.ts';
-import { badge, connection } from './setup.ts';
+import { connection } from './setup.ts';
 
 const instructions = String.raw`Teach Texas hold'em to a beginner using play chips. Use only the supplied cards, counts, lesson and the learner's words. No access to actual hidden or future cards, names, betting history or opponents' tendencies. Never invent them. Do not predict the real deal.
 Give the direct answer first, then a short worked example. Name the rule in plain English. For odds, identify the event, count unique favorable cards, explain the denominator, and show how it changes without replacement. Explain overlap and dirty outs when relevant. Differentiate improving, winning, and breaking even. The grouped cards are immediate category improvements assigned to their strongest category, not necessarily winning outs. The multi-draw number means seeing at least one of that fixed set. The showdown share includes half of ties against ONE uniformly random rival with no more betting. For call prices use cost divided by (current contestable pot including the bet plus cost). Label assumptions. Do not infer a bet amount from cards.
@@ -45,9 +46,11 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   const turns = signal<Turn[]>(thread.turns);
   const pending = signal(false);
   const error = signal('');
+  const clearing = signal(false);
+  let failed = '';
   let job: AbortController | undefined;
   onCleanup(() => job?.abort());
-  const field = h('textarea', { rows: 2, maxlength: 3000, 'aria-label': 'Question', placeholder: 'Ask about the cards, odds or rules…',
+  const field = h('textarea', { rows: 2, maxlength: 3000, 'aria-label': 'Question', placeholder: 'Ask about this hand…',
     oninput: () => { thread.draft = field.value; },
     onkeydown: (e: KeyboardEvent) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void send(); }
@@ -56,8 +59,9 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   field.value = thread.draft;
   const messages = h('div', { class: 'ask-log stack', role: 'log', 'aria-label': 'Conversation' },
     () => turns().map(t => h('div', { class: t.role === 'user' ? 'ask-user' : 'ask-answer' }, t.role === 'user' ? t.text : formatted(t.text))),
-    () => pending() ? h('p', { class: 'note', role: 'status' }, 'Asking ' + badge() + '…') : null,
-    () => error() && h('p', { class: 'problem', role: 'alert' }, error()),
+    () => pending() ? h('p', { class: 'note', role: 'status' }, 'Thinking…') : null,
+    () => error() && h('div', { class: 'problem', role: 'alert' },
+      h('span', null, error()), iconButton('retry', 'Try again', () => void send(failed))),
   );
   function prompt(question: string) {
     field.value = thread.draft = question;
@@ -67,8 +71,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   function end() {
     requestAnimationFrame(() => { if (messages.isConnected) messages.lastElementChild?.scrollIntoView({ block: 'nearest' }); });
   }
-  async function send() {
-    const text = field.value.trim();
+  async function send(text = field.value.trim()) {
     if (pending.peek() || !text || (p && !odds.peek())) return;
     const provider = untracked(active);
     if (!provider) return tab.set('AI');
@@ -77,8 +80,10 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     const question: Turn[] = [...previous, { role: 'user', text }];
     pending.set(true);
     error.set('');
+    clearing.set(false);
     turns.set(question);
-    field.value = thread.draft = '';
+    // A retry leaves any different draft typed during the previous request intact.
+    if (field.value.trim() === text) field.value = thread.draft = '';
     end();
     try {
       const info = {
@@ -96,6 +101,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     } catch (e) {
       turns.set(previous);
       if (!field.value) field.value = thread.draft = text;
+      failed = text;
       error.set(current.signal.aborted ? 'Stopped.' : problem(provider, e));
     } finally {
       pending.set(false);
@@ -123,26 +129,24 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     h('div', { class: 'ask-scroll stack' },
       () => !turns().length && [
         topic.lesson ? h('p', { class: 'ask-quote' }, topic.lesson) : null,
-        h('h3', null, 'What would you like to understand?'),
         h('div', { class: 'ask-buttons' }, prompts.map(q => button(q, () => prompt(q)))),
-        h('p', { class: 'note' }, 'Your provider gets this chat and the lesson or visible cards with their counts. Hidden cards stay private.'),
+        h('p', { class: 'note' }, 'Only this chat, the lesson and visible cards with their counts are shared.'),
       ],
       messages,
-      () => turns().length && !pending() ? button('Clear chat', () => { thread.turns = []; turns.set([]); error.set(''); }, 'ask-link') : null,
     ),
+    () => clearing() && h('div', { class: 'ask-buttons' },
+      button('Clear chat?', () => { thread.turns = []; turns.set([]); error.set(''); clearing.set(false); }),
+      iconButton('close', 'Cancel', () => clearing.set(false))),
     h('form', { class: 'ask-compose', onsubmit: (e: Event) => { e.preventDefault(); void send(); } }, field,
-      h('div', { class: 'ask-buttons' },
-        h('button', { type: 'button', class: 'ask-link', disabled: pending, onclick: () => tab.set('AI') }, badge),
-        () => pending() ? button('Stop', () => job?.abort()) : !active() ? button('Connect AI', () => tab.set('AI'), 'primary') :
-          h('button', { type: 'submit', class: 'primary', disabled: () => !!p && !odds() }, 'Send'),
-      ),
-    ),
+      () => pending() ? iconButton('stop', 'Stop', () => job?.abort())
+        : !active() ? button('Connect AI', () => tab.set('AI'), 'primary')
+        : h('button', { type: 'submit', class: 'icon-button', title: 'Send', 'aria-label': 'Send', disabled: () => !!p && !odds() }, icon('send'))),
   );
   const oddsPanel = h('div', { class: 'ask-scroll stack' }, prices(practice ? undefined : topic.chips, odds, prompt));
   const countPanel = h('div', { class: 'ask-scroll stack' }, p ? [
     (p.board.length || practice) ? h('div', { class: 'ask-buttons' },
-      p.board.length ? button('Previous street', () => change({ hole: p.hole, board: p.board.slice(0, p.board.length === 3 ? 0 : -1) })) : null,
-      practice ? button('Reset to original', reset) : null) : null,
+      p.board.length ? iconButton('back', 'Previous street', () => change({ hole: p.hole, board: p.board.slice(0, p.board.length === 3 ? 0 : -1) })) : null,
+      practice ? iconButton('retry', 'Reset to original', reset) : null) : null,
     counting(p, odds, earlier, change, prompt, topic.target),
   ] : [
     h('p', null, 'Counting starts with two private cards. Try a flush draw with two hearts in your hand and two on the flop.'),
@@ -150,6 +154,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   ]);
   const switchTo = (next: Tab) => {
     if (next === 'AI' && pending.peek()) return;
+    clearing.set(false);
     tab.set(next);
     if (next === 'Ask') end();
   };
@@ -158,7 +163,9 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   }
   return [
     h('header', null, h('h2', { id: 'ask-title' }, practice ? 'Practice deal' : topic.example ? 'Example hand' : 'Ask the coach'),
-      h('button', { class: 'ask-link', type: 'button', disabled: pending, onclick: () => switchTo('AI') }, 'AI settings'),
+      () => tab() === 'Ask' && turns().length && !pending() ? iconButton('bin', 'Clear chat', () => clearing.set(!clearing.peek())) : null,
+      h('button', { class: 'icon-button', type: 'button', title: 'AI settings', 'aria-label': 'AI settings',
+        disabled: pending, 'aria-pressed': () => String(tab() === 'AI'), onclick: () => switchTo(tab.peek() === 'AI' ? 'Ask' : 'AI') }, icon('settings')),
       iconButton('close', 'Close coach', close)),
     layout,
     p ? h('p', { class: 'ask-holding' }, count(p).holding, () => { const e = odds(); return e ? ' · ' + pct(e.share) + ' share vs one random hand' : ' · Counting…'; }) : null,

@@ -5,6 +5,7 @@ import { KINDS, kindOf, score } from '../../core/evaluate.ts';
 import { pct, position, street, type Position } from '../../core/study.ts';
 import { cardRow } from '../cards.ts';
 import { h, signal } from '../dom.ts';
+import { iconButton } from '../widgets.ts';
 import { askButton } from './entry.ts';
 
 interface Drill { cards: Position; target: string }
@@ -33,7 +34,7 @@ export function saveDrill(cards: Position, target: () => string) {
   return () => {
     const d = { cards, target: target() };
     const on = saved().some(item => id(item) === id(d));
-    return [h('button', { class: 'ask-chip', type: 'button', onclick: () => toggle(d) }, on ? 'Remove from Learn' : 'Save drill to Learn'),
+    return [iconButton(on ? 'marked' : 'bookmark', on ? 'Remove from Learn' : 'Save drill to Learn', () => toggle(d), () => on),
       error() ? h('span', {role:'alert'}, error()) : null];
   };
 }
@@ -64,7 +65,7 @@ function practice(d: Drill) {
       h('form', {onsubmit: check}, guess, h('button',{type:'submit',class:'primary'},'Check count')),
       feedback,
       h('div', {class:'actions'}, askButton(() => ({ cards:p, example:true, target }), 'Review count'),
-        h('button', {type:'button',class:'quiet',onclick:()=>toggle(d)}, 'Remove drill'))));
+        iconButton('bin', 'Remove drill', () => toggle(d)))));
 }
 
 export const drills = () => saved().length ? h('section', { class:'stack count-shelf' },

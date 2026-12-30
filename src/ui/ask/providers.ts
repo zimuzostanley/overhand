@@ -91,7 +91,7 @@ export async function answer(provider: Provider, system: string, turns: Turn[], 
 export function problem(provider: Provider, error: unknown): string {
   if (local(provider) && error instanceof Error) return error.message;
   const status = (error as { status?: number })?.status;
-  if (status === 429) return names[provider] + ' reached its usage limit. Try again later or switch providers.';
-  if (status === 401 || status === 403 || status === 400) return names[provider] + ' rejected the request. Check the API key and model.';
-  return 'Could not get a response from ' + names[provider] + '. Check your connection and model, then try again.';
+  if (status === 429) return names[provider] + ' usage limit reached.';
+  if (status === 401 || status === 403 || status === 400) return names[provider] + ' rejected this key or model.';
+  return 'Can’t reach ' + names[provider] + '. Check your connection.';
 }
