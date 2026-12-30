@@ -181,6 +181,12 @@ test('a double tap and a reload recover the same computer answer for this hand',
     sessionStorage.setItem('ai-computer', token);
     localStorage.setItem('overhand-ai', JSON.stringify({ active:'codex', keys:{} }));
   }, token);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/assets/equity.worker-*.js', async route => {
+    await held;
+    await route.continue();
+  });
   const jobs: string[] = [];
   let deliver = false;
   await page.route('http://127.0.0.1:47831/ask-local/**', route => {
@@ -198,10 +204,17 @@ test('a double tap and a reload recover the same computer answer for this hand',
   await page.goto('/#lesson-outs');
   await ask(page);
   await panel(page).getByLabel('Question').fill('How many cards improve this hand?');
+  await button(page, 'Send').click();
+  await expect(panel(page).getByRole('status')).toHaveText('Counting…');
+  await button(page, 'Stop').click();
+  await expect(panel(page).getByLabel('Question')).toHaveValue('How many cards improve this hand?');
   const started = page.waitForRequest('**/ask-local/result');
   const box = (await button(page, 'Send').boundingBox())!;
   await button(page, 'Send').click();
   await page.mouse.click(box.x + box.width/2, box.y + box.height/2);
+  await expect(panel(page).getByRole('status')).toHaveText('Counting…');
+  expect(jobs).toHaveLength(0);
+  release();
   await started;
   await expect(button(page, 'Stop')).toBeVisible();
   await page.reload();

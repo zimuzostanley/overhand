@@ -5,7 +5,7 @@ import { cardName, parse, type Card } from '../../core/cards.ts';
 import { count, equity, evidence, pct, position, street, type Equity, type Position } from '../../core/study.ts';
 import { icon } from '../icons.ts';
 import { cardFace } from '../cards.ts';
-import { h, onCleanup, root, signal, untracked, type Child } from '../dom.ts';
+import { effect, h, onCleanup, root, signal, untracked, type Child } from '../dom.ts';
 import { choice, iconButton } from '../widgets.ts';
 import { button, counting, prices } from './charts.ts';
 import type { Topic } from './entry.ts';
@@ -43,6 +43,9 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   const slot = handSlot();
   if (practice) topic = {};
   const odds = p ? calculate(p) : signal<Equity | undefined>(undefined);
+  // Capture a question immediately even if the flop worker is still busy.
+  let counted: (() => void) | undefined;
+  effect(() => { if (odds()) counted?.(); });
   const tab = signal<Tab>(practice || topic.example ? 'Count cards' : 'Ask');
   const key = JSON.stringify([p?.hole, p?.board, topic.lesson, practice, topic.example, topic.chips]);
   const thread = recent.get(key) ?? { turns: [], draft: '' };
@@ -64,7 +67,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   field.value = thread.draft;
   const messages = h('div', { class: 'ask-log stack', role: 'log', 'aria-label': 'Conversation' },
     () => turns().map(t => h('div', { class: t.role === 'user' ? 'ask-user' : 'ask-answer' }, t.role === 'user' ? t.text : formatted(t.text))),
-    () => pending() ? h('p', { class: 'note', role: 'status' }, 'Thinking…') : null,
+    () => pending() ? h('p', { class: 'note', role: 'status' }, p && !odds() ? 'Counting…' : 'Thinking…') : null,
     () => error() && h('div', { class: 'problem', role: 'alert' },
       h('span', null, error()), iconButton('retry', 'Try again', () => void send(failed))),
   );
@@ -77,7 +80,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     requestAnimationFrame(() => { if (messages.isConnected) messages.lastElementChild?.scrollIntoView({ block: 'nearest' }); });
   }
   async function send(text = field.value.trim(), resumed?: Receipt<Question>) {
-    if (pending.peek() || !text || (!resumed && p && !odds.peek())) return;
+    if (pending.peek() || !text) return;
     const provider = untracked(active);
     if (!provider) return tab.set('AI');
     const current = job = new AbortController();
@@ -92,6 +95,15 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     if (field.value.trim() === text) field.value = thread.draft = '';
     end();
     try {
+      if (!resumed && p && !odds.peek()) {
+        await new Promise<void>(resolve => {
+          counted = () => resolve();
+          current.signal.addEventListener('abort', counted, { once: true });
+        });
+        if (counted) current.signal.removeEventListener('abort', counted);
+        counted = undefined;
+        current.signal.throwIfAborted();
+      }
       const info = resumed ? null : {
         lesson: topic.lesson,
         source: practice ? 'Hypothetical practice deal' : topic.example ? 'Example' : 'Current view',
@@ -147,7 +159,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     h('form', { class: 'ask-compose', onsubmit: (e: Event) => { e.preventDefault(); void send(); } }, field,
       () => pending() ? [iconButton('stop', 'Stop', () => job?.abort()), h('span', { class: 'ask-wait', 'aria-hidden': 'true' })]
         : !active() ? button('Connect AI', () => tab.set('AI'), 'primary')
-        : h('button', { type: 'submit', class: 'icon-button', title: 'Send', 'aria-label': 'Send', disabled: () => !!p && !odds() }, icon('send'))),
+        : h('button', { type: 'submit', class: 'icon-button', title: 'Send', 'aria-label': 'Send', onpointerdown: (e: PointerEvent) => e.preventDefault() }, icon('send'))),
   );
   const oddsPanel = h('div', { class: 'ask-scroll stack' }, prices(practice ? undefined : topic.chips, odds, prompt));
   const countPanel = h('div', { class: 'ask-scroll stack' }, p ? counting(p, odds, earlier, change, prompt, topic.target, [
