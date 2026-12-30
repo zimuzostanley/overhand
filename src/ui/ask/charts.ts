@@ -81,7 +81,8 @@ function markedDeck(seen: Card[], marked: readonly Card[], choose: (card: Card) 
   return [deck, h('div', { class: 'ask-buttons' }, toggle, text)];
 }
 
-export function counting(p: Position, odds: () => Equity | undefined, earlier: { stage: Position; result: () => Equity | undefined }[], change: (p: Position) => void, ask: (question: string) => void, initial = 'All') {
+export function counting(p: Position, odds: () => Equity | undefined, earlier: { stage: Position; result: () => Equity | undefined }[], change: (p: Position) => void, ask: (question: string) => void, initial = 'All', controls: Child = null) {
+  const heading = (label: string) => h('div', { class: 'count-heading' }, h('h3', null, label), controls);
   const { unseen, next, groups, opponents, best } = count(p);
   const drawsToFive = ['Straight', 'Flush', 'Straight flush'].flatMap(k => groups.get(k) ?? []);
   const targets = new Map(groups);
@@ -99,7 +100,7 @@ export function counting(p: Position, odds: () => Equity | undefined, earlier: {
   const nextName = street === 0 ? 'flop' : street === 3 ? 'turn' : 'river';
   return [
     next ? box(
-      h('h3', null, 'Which cards help?'),
+      heading('Which cards help?'),
       tip('Start with 52. Cross off your two' + (street ? ' and the ' + street + ' shared cards' : '') + '. That leaves ' + unseen.length + ' unseen. Even the cards in other hands are unknown.'),
       groups.size > 1 ? h('div', { class: 'ask-buttons' }, ['All', ...targets.keys()].map(k =>
         h('button', { class: 'ask-chip', type: 'button', 'aria-pressed': () => String(selected() === k), onclick: () => selected.set(k) }, k, ' · ', targets.get(k)?.length ?? next.cards.length))) : null,
@@ -109,7 +110,7 @@ export function counting(p: Position, odds: () => Equity | undefined, earlier: {
         : tip(marked().length ? marked().length + ' in green. ' + (selected() === 'All' ? 'Each makes a stronger kind of hand in one card. Pairs or trips made only on the board don’t count here.' : 'Each makes ' + selected().toLowerCase() + ' your strongest category on the next card.') : 'No single card improves your hand category in this count.'),
       h('div', { class: 'ask-buttons' }, button('Deal a practice ' + nextName, () => deal(), 'primary'), saveDrill(p, selected)),
       tip('Or tap any unseen card to try it' + (street ? '.' : ' with two other random cards.') + ' This leaves your real hand alone.'),
-    ) : box(h('h3', null, 'No more cards to come'), tip('The river is the fifth and last shared card. Use the best five from the seven available. You may use both, one or neither of your own cards.'), cardRow(best)),
+    ) : box(heading('No more cards to come'), tip('The river is the fifth and last shared card. Use the best five from the seven available. You may use both, one or neither of your own cards.'), cardRow(best)),
     next ? () => {
       const n = marked().length, total = unseen.length;
       const all = hit(total, n, draws);

@@ -143,12 +143,10 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
         : h('button', { type: 'submit', class: 'icon-button', title: 'Send', 'aria-label': 'Send', disabled: () => !!p && !odds() }, icon('send'))),
   );
   const oddsPanel = h('div', { class: 'ask-scroll stack' }, prices(practice ? undefined : topic.chips, odds, prompt));
-  const countPanel = h('div', { class: 'ask-scroll stack' }, p ? [
-    (p.board.length || practice) ? h('div', { class: 'ask-buttons' },
-      p.board.length ? iconButton('back', 'Previous street', () => change({ hole: p.hole, board: p.board.slice(0, p.board.length === 3 ? 0 : -1) })) : null,
-      practice ? iconButton('retry', 'Reset to original', reset) : null) : null,
-    counting(p, odds, earlier, change, prompt, topic.target),
-  ] : [
+  const countPanel = h('div', { class: 'ask-scroll stack' }, p ? counting(p, odds, earlier, change, prompt, topic.target, [
+    p.board.length ? iconButton('back', 'Previous street', () => change({ hole: p.hole, board: p.board.slice(0, p.board.length === 3 ? 0 : -1) })) : null,
+    practice ? iconButton('retry', 'Reset to original', reset) : null,
+  ]) : [
     h('p', null, 'Counting starts with two private cards. Try a flush draw with two hearts in your hand and two on the flop.'),
     button('Try a practice flop', () => change(position(parse('Ah 7h'), parse('9h 2h 4c'))!), 'primary'),
   ]);

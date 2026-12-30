@@ -59,7 +59,7 @@ export function connection(ready?: () => void) {
   };
   const refresh = signal(0);
   return h('div', { class: 'ask-setup stack' },
-    h('p', { class: 'note' }, 'In use · ', badge),
+    h('p', { class: 'note' }, badge),
     choice<'key' | 'computer'>('Connection', [['computer', 'My computer'], ['key', 'API key']], mode, next => {
       if (next === 'key') cancelLink();
       mode.set(next);
