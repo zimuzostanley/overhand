@@ -1,3 +1,5 @@
+import { pending } from './jobs.ts';
+import { handSlot, identity } from './topic.ts';
 import { h } from '../dom.ts';
 import { iconButton } from '../widgets.ts';
 import { icon } from '../icons.ts';
@@ -18,7 +20,14 @@ async function open(topic: Topic) {
 }
 
 export function askButton(topic: () => Topic, label = 'Ask') {
-  return h('button', { type: 'button', class: 'ask-open', 'aria-haspopup': 'dialog', onclick: () => void open(topic()) }, icon('ask'), label);
+  const button = h('button', { type: 'button', class: 'ask-open', 'aria-haspopup': 'dialog', onclick: () => void open(topic()) }, icon('ask'), label);
+  const saved = pending<{ original: string }>(handSlot());
+  if (saved) queueMicrotask(() => {
+    if (!button.isConnected || document.querySelector('dialog[open]')) return;
+    const current = topic();
+    if (identity(current) === saved.data.original) void open(current);
+  });
+  return button;
 }
 
 /** A shortcut on the felt. The same choice is keyboard accessible inside Ask. */

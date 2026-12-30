@@ -80,3 +80,7 @@
   @keyframes mark-card { from { background: var(--card); box-shadow: none; } }
   @keyframes show-share { from { transform: scaleX(0); } }
 }
+.ask-wait { display: grid; place-items: center; width: 44px; height: 44px; }
+.ask-wait::before { content: ''; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--text); animation: ask-rotate .8s linear infinite; }
+@keyframes ask-rotate { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ask-wait::before { animation: none; } }

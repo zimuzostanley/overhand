@@ -13,6 +13,10 @@ export interface Topic {
   target?: string;
 }
 
+// Use only the public snapshot, so an answer can never attach to a different hand.
+export const identity = (topic: Topic) => JSON.stringify([topic.cards?.hole, topic.cards?.board, topic.lesson, topic.example, topic.chips]);
+export const handSlot = () => 'hand/' + location.hash;
+
 /** Project the table exactly as drawn. In particular, .board alone can include
  * cards after a fold or an all-in that the learner hasn't seen. */
 export function fromTable(r: Round, dealt?: number): Topic {

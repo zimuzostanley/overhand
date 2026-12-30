@@ -1,3 +1,5 @@
+import { receipt, pending as waiting, forgetJob, type Receipt } from './jobs.ts';
+import { handSlot, identity } from './topic.ts';
 import './panel.css';
 import { cardName, parse, type Card } from '../../core/cards.ts';
 import { count, equity, evidence, pct, position, street, type Equity, type Position } from '../../core/study.ts';
@@ -8,7 +10,7 @@ import { choice, iconButton } from '../widgets.ts';
 import { button, counting, prices } from './charts.ts';
 import type { Topic } from './entry.ts';
 import { formatted } from './format.ts';
-import { active, answer, problem, type Turn } from './providers.ts';
+import { active, answer, local, problem, type Turn } from './providers.ts';
 import { connection } from './setup.ts';
 
 const instructions = String.raw`Teach Texas hold'em to a beginner using play chips. Use only the supplied cards, counts, lesson and the learner's words. No access to actual hidden or future cards, names, betting history or opponents' tendencies. Never invent them. Do not predict the real deal.
@@ -17,6 +19,7 @@ Use short paragraphs, **bold** and numbered steps where useful. Write equations 
 
 type Tab = 'Ask' | 'Count cards' | 'Pot odds' | 'AI';
 interface Conversation { turns: Turn[]; draft: string }
+interface Question { original: string; key: string; practice: boolean; cards: Position | undefined; previous: Turn[]; text: string }
 const recent = new Map<string, Conversation>();
 
 function calculate(p: Position) {
@@ -36,6 +39,8 @@ function calculate(p: Position) {
 }
 
 function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: number, change: (p: Position) => void, reset: () => void, close: () => void): Child {
+  const original = identity(topic);
+  const slot = handSlot();
   if (practice) topic = {};
   const odds = p ? calculate(p) : signal<Equity | undefined>(undefined);
   const tab = signal<Tab>(practice || topic.example ? 'Count cards' : 'Ask');
@@ -71,12 +76,13 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   function end() {
     requestAnimationFrame(() => { if (messages.isConnected) messages.lastElementChild?.scrollIntoView({ block: 'nearest' }); });
   }
-  async function send(text = field.value.trim()) {
-    if (pending.peek() || !text || (p && !odds.peek())) return;
+  async function send(text = field.value.trim(), resumed?: Receipt<Question>) {
+    if (pending.peek() || !text || (!resumed && p && !odds.peek())) return;
     const provider = untracked(active);
     if (!provider) return tab.set('AI');
     const current = job = new AbortController();
-    const previous = thread.turns;
+    const previous = resumed?.data.previous ?? thread.turns;
+    const task = resumed ?? (local(provider) ? receipt(slot, provider, { original, key, practice, cards: p, previous, text }) : undefined);
     const question: Turn[] = [...previous, { role: 'user', text }];
     pending.set(true);
     error.set('');
@@ -86,7 +92,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     if (field.value.trim() === text) field.value = thread.draft = '';
     end();
     try {
-      const info = {
+      const info = resumed ? null : {
         lesson: topic.lesson,
         source: practice ? 'Hypothetical practice deal' : topic.example ? 'Example' : 'Current view',
         cards: p ? evidence(p, odds.peek()!) : undefined,
@@ -94,7 +100,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
           street: street(stage), share: result.peek() ? pct(result.peek()!.share) : undefined,
         })),
       };
-      const result = await answer(provider, instructions + '\n\n' + JSON.stringify(info), question.slice(-13), current.signal);
+      const result = await answer(provider, instructions + '\n\n' + JSON.stringify(info), question.slice(-13), current.signal, task);
       current.signal.throwIfAborted();
       thread.turns = [...question, { role: 'assistant' as const, text: result }].slice(-20);
       turns.set(thread.turns);
@@ -104,6 +110,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
       failed = text;
       error.set(current.signal.aborted ? 'Stopped.' : problem(provider, e));
     } finally {
+      forgetJob(task);
       pending.set(false);
       end();
     }
@@ -138,7 +145,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
       button('Clear chat?', () => { thread.turns = []; turns.set([]); error.set(''); clearing.set(false); }),
       iconButton('close', 'Cancel', () => clearing.set(false))),
     h('form', { class: 'ask-compose', onsubmit: (e: Event) => { e.preventDefault(); void send(); } }, field,
-      () => pending() ? iconButton('stop', 'Stop', () => job?.abort())
+      () => pending() ? [iconButton('stop', 'Stop', () => job?.abort()), h('span', { class: 'ask-wait', 'aria-hidden': 'true' })]
         : !active() ? button('Connect AI', () => tab.set('AI'), 'primary')
         : h('button', { type: 'submit', class: 'icon-button', title: 'Send', 'aria-label': 'Send', disabled: () => !!p && !odds() }, icon('send'))),
   );
@@ -156,7 +163,12 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     tab.set(next);
     if (next === 'Ask') end();
   };
-  if (!practice && topic.focus !== undefined) {
+  const saved = waiting<Question>(slot);
+  const provider = untracked(active);
+  if (saved && saved.data.key === key && saved.data.original === original && provider && local(provider) && saved.provider === provider) {
+    tab.set('Ask');
+    void send(saved.data.text, saved);
+  } else if (!practice && topic.focus !== undefined) {
     field.value = thread.draft = 'How does the ' + cardName(topic.focus) + ' affect my hand and the odds?';
   }
   return [
@@ -178,7 +190,9 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
 
 export function show(topic: Topic) {
   const dialog = h('dialog', { class: 'ask-dialog', 'aria-labelledby': 'ask-title', onkeydown: (e: KeyboardEvent) => e.stopPropagation() });
-  const view = signal({ p: topic.cards, practice: false, fresh: 0 });
+  const saved = waiting<Question>(handSlot());
+  const practice = !!saved?.data.practice && saved.data.original === identity(topic);
+  const view = signal({ p: practice ? saved.data.cards : topic.cards, practice, fresh: 0 });
   const reset = () => view.set({ p: topic.cards, practice: false, fresh: 0 });
   const change = (p: Position) => {
     const before = view.peek().p;

@@ -63,6 +63,7 @@ test('pairing, switching, cancellation and failure stay separate from saved API 
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     expect(r.headers()['x-overlearn']).toBe(token);
     expect(r.postData()).not.toContain('secret-token');
+    if (r.url().endsWith('/cancel')) return route.fulfill({ headers: cors, json: { stopped: true } });
     const { provider, context } = r.postDataJSON();
     sent.push(provider);
     if (!context) return route.fulfill({ json: { ready: true }, headers: cors });
@@ -173,4 +174,38 @@ test('save and replay a local count with the same target after reload', async ({
   await page.getByRole('button',{name:'Remove drill'}).click();
   await expect(page.locator('.saved-drill')).toHaveCount(0);
   expect(sent).toEqual([]);
+});
+
+test('a double tap and a reload recover the same computer answer for this hand', async ({ page }) => {
+  await page.addInitScript(token => {
+    sessionStorage.setItem('ai-computer', token);
+    localStorage.setItem('overhand-ai', JSON.stringify({ active:'codex', keys:{} }));
+  }, token);
+  const jobs: string[] = [];
+  let deliver = false;
+  await page.route('http://127.0.0.1:47831/ask-local/**', route => {
+    const r = route.request();
+    if (r.method() === 'OPTIONS') return route.fulfill({ status:204, headers:cors });
+    if (r.url().endsWith('/answer')) {
+      jobs.push(r.postDataJSON().job);
+      return route.fulfill({ status:202, headers:cors, json:{ pending:true } });
+    }
+    expect(r.url()).toContain('/result');
+    expect(r.postDataJSON()).toEqual({ job:jobs[0] });
+    if (!deliver) return route.abort();
+    return route.fulfill({ headers:cors, json:{ calls:[], text:'Recovered hand odds.' } });
+  });
+  await page.goto('/#lesson-outs');
+  await ask(page);
+  await panel(page).getByLabel('Question').fill('How many cards improve this hand?');
+  const started = page.waitForRequest('**/ask-local/result');
+  const box = (await button(page, 'Send').boundingBox())!;
+  await button(page, 'Send').click();
+  await page.mouse.click(box.x + box.width/2, box.y + box.height/2);
+  await started;
+  await expect(button(page, 'Stop')).toBeVisible();
+  await page.reload();
+  deliver = true;
+  await expect(panel(page)).toContainText('Recovered hand odds.', { timeout:15000 });
+  expect(jobs).toHaveLength(1);
 });

@@ -1,3 +1,4 @@
+import type { Receipt } from './jobs.ts';
 import { paired, programs, request, type Program } from './computer.ts';
 import { signal } from '../dom.ts';
 
@@ -64,9 +65,9 @@ export async function models(company: Company, key: string, signal: AbortSignal)
 }
 
 export type Turn = { role: 'user' | 'assistant'; text: string };
-export async function answer(provider: Provider, system: string, turns: Turn[], signal: AbortSignal): Promise<string> {
+export async function answer(provider: Provider, system: string, turns: Turn[], signal: AbortSignal, task?: Receipt): Promise<string> {
   if (local(provider)) {
-    const reply = await request(paired(), provider, signal, { system, turns, tools: [], results: [] });
+    const reply = await request(paired(), provider, signal, { system, turns, tools: [], results: [] }, task);
     if (!reply.calls?.length && reply.text?.trim()) return reply.text.trim();
     throw new Error('Your computer could not finish this answer.');
   }
