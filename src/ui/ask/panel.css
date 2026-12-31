@@ -67,7 +67,7 @@
 .ask-compose:focus-within { outline: 2px solid var(--accent); }
 .ask-compose textarea { flex: 1; min-width: 0; min-height: var(--control); max-height: 144px; padding: max(0px, (var(--control) - 1lh) / 2) 0; padding-left: var(--s3); border: 0; background: none; color: inherit; font: inherit; outline: none; resize: none; field-sizing: content; overscroll-behavior: contain; }
 .ask-compose textarea::placeholder { color: var(--text-2); opacity: 1; }
-.ask-compose .icon-button + textarea { padding-inline: var(--s1) var(--s3); }
+.ask-compose textarea:last-child { padding-right: var(--s3); }
 .ask-compose button { position: relative; height: calc(var(--control) - 8px); margin: var(--s1); touch-action: manipulation; }
 .ask-compose button::after { content: ''; position: absolute; inset: -4px; }
 .ask-compose .icon-button { width: calc(var(--control) - 8px); color: var(--on-accent); background: var(--accent); }

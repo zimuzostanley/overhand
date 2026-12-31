@@ -59,7 +59,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   let job: AbortController | undefined;
   onCleanup(() => job?.abort());
   const field = h('textarea', { rows: 1, enterkeyhint: 'send', maxlength: 3000, 'aria-label': 'Question', placeholder: 'Ask about this hand',
-    oninput: () => { thread.draft = field.value; if (error.peek() === 'Stopped.') error.set(''); },
+    oninput: () => { thread.draft = field.value; },
     onkeydown: (e: KeyboardEvent) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void send(); }
     },
@@ -121,8 +121,9 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     } catch (e) {
       turns.set(previous);
       if (!field.value) field.value = thread.draft = text;
+      if (current.signal.aborted) return;
       failed = text;
-      error.set(current.signal.aborted ? 'Stopped.' : problem(provider, e));
+      error.set(problem(provider, e));
     } finally {
       forgetJob(task);
       pending.set(false);
@@ -161,8 +162,6 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
       button('Clear chat?', () => { thread.turns = []; turns.set([]); error.set(''); clearing.set(false); }),
       iconButton('close', 'Cancel', () => clearing.set(false))),
     h('form', { class: 'ask-compose', onsubmit: (e: Event) => { e.preventDefault(); void send(); } },
-      // Stop lives at the opposite end so a second tap on Send can't cancel.
-      () => pending() ? iconButton('stop', 'Stop', () => job?.abort()) : null,
       field,
       () => pending() ? null : !active() ? button('Connect AI', () => tab.set('AI'), 'primary')
         : h('button', { type: 'submit', class: 'icon-button', title: 'Send', 'aria-label': 'Send', onpointerdown: (e: PointerEvent) => e.preventDefault() }, icon('send'))),
