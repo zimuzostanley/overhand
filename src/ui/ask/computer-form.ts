@@ -42,7 +42,7 @@ export function computerForm(selected: Computer | undefined, save: (computer: Co
     }
     pending?.abort();
     const check = pending = new AbortController();
-    show('Checking ' + programs[program] + '…');
+    show('Checking ' + programs[program]);
     try {
       await request(address, program, check.signal);
       if (check.signal.aborted || !form.isConnected) return;

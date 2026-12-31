@@ -18,7 +18,7 @@ test('the counting lesson marks a flush draw, changes streets and never changes 
   await page.goto('/#lesson-outs');
   await ask(page);
   await button(page, 'Count cards').click();
-  await button(page, 'Flush · 9').click();
+  await button(page, 'Flush, 9 cards').click();
   await expect(panel(page).locator('.pip.seen')).toHaveCount(5);
   await expect(panel(page).locator('.pip.helps')).toHaveCount(9);
   await expect(panel(page).locator('.ask-bar').first()).toContainText('19.1%');
@@ -30,7 +30,7 @@ test('the counting lesson marks a flush draw, changes streets and never changes 
   await expect(button(page, 'Resume count')).toBeVisible();
   await button(page, 'Try three of spades').click();
   await expect(panel(page).locator('.ask-cards')).toContainText('Turn');
-  await button(page, 'Flush · 9').click();
+  await button(page, 'Flush, 9 cards').click();
   await expect(panel(page).locator('.ask-bar').first()).toContainText('19.6%');
   await button(page, 'Try queen of hearts, marked').click();
   await expect(panel(page).locator('.ask-cards')).toContainText('River');
@@ -51,6 +51,33 @@ test('the counting lesson marks a flush draw, changes streets and never changes 
   await expect(panel(page)).toHaveCount(0);
   await expect(page.locator('.progress')).toContainText('1 of 9');
   expect(sent).toEqual([]);
+});
+
+test('without a connection, the next-card filters count only the highlighted cards', async ({ page }) => {
+  await page.setViewportSize({width: 320, height: 630});
+  await page.goto('/#lesson-outs');
+  await ask(page);
+  await expect(button(page, 'Connect AI')).toBeVisible();
+  await button(page, 'Count cards').click();
+  const marked = panel(page).locator('.study-deck .helps');
+  await expect(button(page, 'All improvements, 15 cards')).toHaveAttribute('aria-pressed', 'true');
+  await expect(marked).toHaveCount(15);
+  await button(page, 'Try ace of clubs, marked').click();
+  await button(page, 'Two pair, 3 cards').click();
+  await expect(marked).toHaveCount(3);
+  for (const cell of await marked.all()) await expect(cell).toHaveAccessibleName(/^Try seven of /);
+  const info = button(page, 'How the count works');
+  await expect(panel(page).locator('.count-detail')).toHaveCount(0);
+  await info.click();
+  await expect(panel(page).locator('.count-detail')).toContainText('3 marked sevens');
+  await expect(panel(page).locator('.count-detail')).toContainText('46 unseen');
+  await button(page, 'Flush, 9 cards').click();
+  await expect(marked).toHaveCount(9);
+  await expect(panel(page).locator('.count-detail')).toContainText('9 marked hearts');
+  await info.click();
+  await expect(panel(page).locator('.count-detail')).toHaveCount(0);
+  await expect(panel(page)).not.toContainText('·');
+  expect(await panel(page).locator('.ask-scroll').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('pairing, switching, cancellation and failure stay separate from saved API credentials', async ({ page }) => {
@@ -158,7 +185,7 @@ test('save and replay a local count with the same target after reload', async ({
   await page.goto('/#lesson-outs');
   await ask(page);
   await button(page,'Count cards').click();
-  await button(page,'Flush · 9').click();
+  await button(page,'Flush, 9 cards').click();
   await button(page,'Save drill to Learn').click();
   await expect(button(page,'Remove from Learn')).toBeVisible();
   await page.goto('/#learn');
@@ -166,9 +193,9 @@ test('save and replay a local count with the same target after reload', async ({
   await page.locator('.saved-drill summary').click();
   await page.getByLabel('Your count').fill('9');
   await page.getByRole('button',{name:'Check count'}).click();
-  await expect(page.locator('.saved-drill [role=status]')).toContainText('Correct9 of 47 unseen cards · 19.1%');
+  await expect(page.locator('.saved-drill [role=status]')).toContainText('Correct9 of 47 unseen cards (19.1%)');
   await page.getByRole('button',{name:'Review count'}).click();
-  await expect(button(page,'Flush · 9')).toHaveAttribute('aria-pressed','true');
+  await expect(button(page,'Flush, 9 cards')).toHaveAttribute('aria-pressed','true');
   await page.reload();
   await page.locator('.saved-drill summary').click();
   await page.getByRole('button',{name:'Remove drill'}).click();
@@ -203,17 +230,31 @@ test('a double tap and a reload recover the same computer answer for this hand',
   });
   await page.goto('/#lesson-outs');
   await ask(page);
-  await panel(page).getByLabel('Question').fill('How many cards improve this hand?');
+  const field = panel(page).getByLabel('Question');
+  const form = panel(page).locator('.ask-compose');
+  const height = (await form.boundingBox())!.height;
+  expect(height).toBeLessThanOrEqual(53);
+  await field.fill('Which hearts?');
+  await field.press('Shift+Enter');
+  await field.pressSequentially('And why?');
+  expect((await form.boundingBox())!.height).toBeGreaterThan(height);
+  await field.fill('How many cards improve this hand?');
   await button(page, 'Send').click();
-  await expect(panel(page).getByRole('status')).toHaveText('Counting…');
+  await expect(panel(page).getByRole('status')).toHaveText('Counting');
+  const spinner = panel(page).getByRole('status').locator('.ask-wait');
+  await expect(spinner).toHaveCSS('width', '11px');
+  await expect(form.locator('.ask-wait')).toHaveCount(0);
+  expect((await spinner.boundingBox())!.y).toBeLessThan((await form.boundingBox())!.y);
+  expect((await form.boundingBox())!.height).toBe(height);
   await button(page, 'Stop').click();
   await expect(panel(page).getByLabel('Question')).toHaveValue('How many cards improve this hand?');
-  const started = page.waitForRequest('**/ask-local/result');
   const box = (await button(page, 'Send').boundingBox())!;
   await button(page, 'Send').click();
   await page.mouse.click(box.x + box.width/2, box.y + box.height/2);
-  await expect(panel(page).getByRole('status')).toHaveText('Counting…');
+  await expect(panel(page).getByRole('status')).toHaveText('Counting');
   expect(jobs).toHaveLength(0);
+  // The request is blocked until the equity worker can run.
+  const started = page.waitForRequest('**/ask-local/result', { timeout: 15000 });
   release();
   await started;
   await expect(button(page, 'Stop')).toBeVisible();

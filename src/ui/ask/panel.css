@@ -13,19 +13,24 @@
 .ask-cards .card { --w: min(9.6vw, 42px); display: block; }
 .ask-card { background: none; border: 0; padding: 0; border-radius: var(--radius); }
 .ask-cards p { font: var(--small); }
-.ask-holding { font: var(--small); color: var(--text-2); }
-.ask-holding::first-letter { text-transform: uppercase; }
+.ask-holding { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s2); font: var(--small); color: var(--text-2); }
+.ask-holding strong { color: var(--text); }
+.ask-holding strong::first-letter { text-transform: uppercase; }
 .ask-scroll { min-height: 0; overflow: auto; flex: 1; padding: var(--s2) var(--s4) var(--s4); margin-inline: calc(-1 * var(--s4)); overscroll-behavior: contain; scrollbar-width: thin; }
 .ask-scroll > * { flex: none; }
 .ask-scroll h3 { font: var(--strong); margin: 0; }
 .ask-box { padding: var(--s3) 0; border-top: 1px solid var(--line); }
 .count-heading { display: flex; align-items: center; margin-right: -8px; }
 .count-heading h3 { flex: 1; }
+.count-heading .note { margin-inline: var(--s1); }
 .count-heading .icon-button { flex: none; }
 .ask-box:first-child { border: 0; padding-top: 0; }
 .ask-box summary { font: var(--small); color: var(--accent); cursor: pointer; }
 .ask-chip { display: inline-flex; align-items: center; justify-content: center; padding: var(--s2) var(--s3); min-height: 40px; background: var(--surface); color: var(--accent); border: 1px solid var(--line); font: var(--small); font-weight: 600; border-radius: var(--radius); text-align: left; }
 .ask-chip[aria-pressed=true] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.count-target { min-height: 36px; padding: var(--s1) var(--s2); gap: 6px; }
+.count-target span { min-width: 20px; padding-inline: 4px; border-radius: var(--radius); background: color-mix(in srgb, currentColor 12%, transparent); font-variant-numeric: tabular-nums; text-align: center; }
+.count-detail { display: grid; gap: var(--s1); }
 .study-deck { background: var(--felt); border-radius: var(--radius); padding: var(--s2); }
 .study-deck .pip { width: 100%; border: 0; padding: 0; min-width: 0; }
 .study-deck button:hover { outline: 2px solid var(--accent); }
@@ -46,20 +51,38 @@
 .ask-dialog .katex { font-size: 1.08em; }
 .inline-formula { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; }
 .ask-user, .ask-quote { background: var(--surface); padding: var(--s3); border-radius: var(--radius); overflow-wrap: anywhere; white-space: pre-wrap; }
-.ask-user { align-self: flex-end; max-width: 92%; }
+.ask-user { align-self: flex-end; max-width: 88%; padding: var(--s2) var(--s3); }
 .ask-quote { font: var(--small); }
 .ask-answer { display: grid; gap: var(--s2); overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); padding-block: var(--s2); }
 .ask-answer :is(ul,ol) { padding-left: var(--s4); margin: 0; }
 .ask-answer li + li { margin-top: var(--s2); }
-.ask-compose { display: flex; align-items: center; gap: var(--s2); flex: none; padding-block: var(--s2); border-top: 1px solid var(--line); }
-.ask-compose textarea { flex: 1; min-width: 0; display: block; font: inherit; width: 100%; resize: none; color: var(--text); padding: var(--s2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.ask-compose .icon-button { border-radius: 50%; color: var(--on-accent); background: var(--accent); }
+.ask-prompts .ask-chip { min-height: 36px; padding: var(--s1) var(--s2); background: none; }
+.ask-status { display: flex; align-items: center; gap: 6px; }
+.ask-wait { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: ask-rotate .9s linear infinite; }
+@keyframes ask-rotate { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .ask-wait { animation: none; border-color: var(--accent); } }
+
+/* Overboard's single-line entry, growing with the question. */
+.ask-compose { display: flex; align-items: flex-end; flex: none; min-width: 0; margin-bottom: var(--s3); border-radius: var(--radius); background: var(--surface); }
+.ask-compose:focus-within { outline: 2px solid var(--accent); }
+.ask-compose textarea { flex: 1; min-width: 0; min-height: var(--control); max-height: 144px; padding: max(0px, (var(--control) - 1lh) / 2) 0; padding-left: var(--s3); border: 0; background: none; color: inherit; font: inherit; outline: none; resize: none; field-sizing: content; overscroll-behavior: contain; }
+.ask-compose textarea::placeholder { color: var(--text-2); opacity: 1; }
+.ask-compose .icon-button + textarea { padding-inline: var(--s1) var(--s3); }
+.ask-compose button { position: relative; height: calc(var(--control) - 8px); margin: var(--s1); touch-action: manipulation; }
+.ask-compose button::after { content: ''; position: absolute; inset: -4px; }
+.ask-compose .icon-button { width: calc(var(--control) - 8px); color: var(--on-accent); background: var(--accent); }
+.ask-compose .icon-button .icon { width: 20px; height: 20px; }
+.ask-compose textarea:placeholder-shown + .icon-button { color: var(--text-2); background: none; }
+.ask-compose .primary { padding: 0 var(--s3); font: var(--small); font-weight: 600; }
 .ask-body .icon-button:disabled { opacity: .45; cursor: default; }
 .ask-log .problem span { min-width: 0; overflow-wrap: anywhere; }
 .ask-body header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) {
   .ask-dialog { height: 100dvh; border-radius: 0; }
   .ask-body { --s4: 14px; }
+  .ask-compose { margin: 0 calc(-1 * var(--s4)); padding: var(--s1) var(--s2); border-radius: 0; border-top: 1px solid var(--line); background: var(--bg); }
+  .ask-compose:focus-within { outline: none; }
+  .ask-compose textarea { max-height: calc(var(--control) + 1lh); }
   .ask-cards .card { --w: 10.3vw; }
 }
 @media (max-height: 520px) {
@@ -69,7 +92,7 @@
   .ask-body .ask-cards { padding: var(--s1) var(--s2); }
   .ask-cards > div { display: flex; align-items: center; }
   .ask-holding { display: none; }
-  .ask-compose textarea { height: 40px; }
+  .ask-compose textarea { max-height: calc(var(--control) + 1lh); }
   .ask-body:has(textarea:focus) .ask-cards { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -80,7 +103,3 @@
   @keyframes mark-card { from { background: var(--card); box-shadow: none; } }
   @keyframes show-share { from { transform: scaleX(0); } }
 }
-.ask-wait { display: grid; place-items: center; width: 44px; height: 44px; }
-.ask-wait::before { content: ''; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--text); animation: ask-rotate .8s linear infinite; }
-@keyframes ask-rotate { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ask-wait::before { animation: none; } }

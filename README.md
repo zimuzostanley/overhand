@@ -18,7 +18,7 @@ Choose **Ask** at the table, in a replay or in a lesson. Tap one of your cards o
 
 ## Optional AI
 
-In **Settings → Ask the coach** or **Ask → AI settings**, connect a Claude, OpenAI or Gemini API key or use **My computer**. API keys stay in this browser and go directly to their providers. API usage may cost money. The active choice is shown beside the question box. If a request fails, switch manually. No other provider is tried automatically.
+In **Settings → Ask the coach** or **Ask → AI settings**, connect a Claude, OpenAI or Gemini API key or use **My computer**. API keys stay in this browser and go directly to their providers. API usage may cost money. AI settings shows the active connection. If a request fails, switch manually. No other provider is tried automatically.
 
 For a subscription, sign in on your computer with `codex login` or `claude auth login`. With Node.js 22 or later, [download the shared helper](https://overlearn.overboard.workers.dev/overlearn-local.mjs), run `node overlearn-local.mjs`, and keep the terminal open. Open the private Overhand link it prints in Chrome and select the program. Allow local network access if prompted. Each person runs their own helper. An older download may need replacing to support Overhand.
 

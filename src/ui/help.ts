@@ -49,7 +49,7 @@ export function helpers({ sizing, note }: { readonly sizing: () => boolean; read
       const hint = (): Child => {
         if (!j) {
           early = true;
-          return h('p', { class: 'note answer', role: 'status' }, 'Thinking…');
+          return h('p', { class: 'note answer', role: 'status' }, 'Thinking');
         }
         // The answer is longer than the wait for it was, so it may need bringing into view.
         if (early) showAnswer();

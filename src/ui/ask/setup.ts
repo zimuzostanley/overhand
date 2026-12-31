@@ -6,7 +6,7 @@ import { active, companies, local, models, names, problem, save, setup, type Com
 
 const badge = () => {
   const p = active();
-  return p ? names[p] + (local(p) ? ' · My computer' : ' · API key') : 'No AI connected';
+  return p ? names[p] + (local(p) ? ' (My computer)' : ' (API key)') : 'No AI connected';
 };
 
 export function connection(ready?: () => void) {
@@ -31,7 +31,7 @@ export function connection(ready?: () => void) {
         return;
       }
       go.disabled = input.disabled = select.disabled = true;
-      status.textContent = 'Checking ' + companies[p] + '…';
+      status.textContent = 'Checking ' + companies[p];
       try {
         const choices = await models(p, key || saved!.key, control.signal);
         if (control.signal.aborted) return;

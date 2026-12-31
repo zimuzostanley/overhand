@@ -55,12 +55,12 @@ function practice(d: Drill) {
     });
     const n = matches.length;
     feedback.replaceChildren(h('strong', null, guess.valueAsNumber === n ? 'Correct' : 'Count again'),
-      h('p', null, n + ' of ' + next.unseen + ' unseen cards · ' + pct(n / next.unseen) + ' on the next card.'),
+      h('p', null, n + ' of ' + next.unseen + ' unseen cards (' + pct(n / next.unseen) + ')'),
       h('p', { class:'note' }, 'Start with 52 and subtract the ' + (52 - next.unseen) + ' visible cards. Each matching card counts once. Improving does not guarantee a win.'),
       matches.length ? cardRow(matches) : '');
   };
   return h('details', { class: 'saved-drill' },
-    h('summary', null, street(p) + ' · ' + (target === 'All' ? 'All improvements' : target), cardRow(p.hole), cardRow(p.board)),
+    h('summary', null, (target === 'All' ? 'All improvements' : target) + ' (' + street(p).toLowerCase() + ')', cardRow(p.hole), cardRow(p.board)),
     h('div', {class:'stack'}, h('p', null, question),
       h('form', {onsubmit: check}, guess, h('button',{type:'submit',class:'primary'},'Check count')),
       feedback,
