@@ -164,7 +164,8 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     h('form', { class: 'ask-compose', onsubmit: (e: Event) => { e.preventDefault(); void send(); } },
       field,
       () => pending() ? null : !active() ? button('Connect AI', () => tab.set('AI'), 'primary')
-        : h('button', { type: 'submit', class: 'icon-button', title: 'Send', 'aria-label': 'Send', onpointerdown: (e: PointerEvent) => e.preventDefault() }, icon('send'))),
+        // Keep focus until submit. Cancelling pointerdown swallows taps in WebKit.
+        : h('button', { type: 'submit', class: 'icon-button', title: 'Send', 'aria-label': 'Send', onmousedown: (e: MouseEvent) => e.preventDefault() }, icon('send'))),
   );
   const oddsPanel = h('div', { class: 'ask-scroll stack' }, prices(practice ? undefined : topic.chips, odds, prompt));
   const countPanel = h('div', { class: 'ask-scroll stack' }, p ? counting(p, odds, earlier, change, prompt, topic.target, [
