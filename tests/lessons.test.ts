@@ -20,8 +20,9 @@ describe('lessons', () => {
         if (s.turn) expect(s.turn.options[s.turn.right], l.id).toBeDefined();
         const show = s.show;
         if (show && 'rows' in show) {
-          const all = show.rows.flatMap((r) => parse(r.cards));
-          expect(new Set(all).size, l.id).toBe(all.length);
+          // Rows with no label are other ways to hold the same cards.
+          const groups = [...show.rows.map((r) => parse(r.cards)), show.rows.filter((r) => r.label).flatMap((r) => parse(r.cards))];
+          for (const all of groups) expect(new Set(all).size, l.id).toBe(all.length);
         }
         if (show && 'table' in show) {
           const cards = parse(show.table.cards);
@@ -143,10 +144,17 @@ describe('drills', () => {
   it('always have a right answer', () => {
     const random = seeded(5);
     for (let i = 0; i < 300; i++) {
-      for (const kind of ['winner', 'outs', 'price'] as const) {
+      for (const kind of ['winner', 'outs', 'price', 'ways'] as const) {
         const d = makeDrill(kind, random);
         expect(d.options[d.right]).toBeDefined();
         if (kind === 'winner') expect(wins2(d.hands![0]!, d.hands![1]!, d.board!)).toBe([1, -1, 0][d.right]);
+        if (kind === 'ways') {
+          const left = without([...d.hands![0]!, ...d.board!]);
+          const ranks = [...new Set(d.good!.map((c) => c >> 2))];
+          expect(d.good!.every((c) => left.includes(c))).toBe(true);
+          const n = left.flatMap((a, x) => left.slice(x + 1).filter((b) => (ranks.length === 1 ? a >> 2 === ranks[0] && b >> 2 === ranks[0] : a >> 2 !== b >> 2 && ranks.includes(a >> 2) && ranks.includes(b >> 2)))).length;
+          expect(Number(d.options[d.right]), d.ask).toBe(n);
+        }
         if (kind === 'outs') expect(d.good!.length).toBe(Number(d.options[d.right]));
       }
     }

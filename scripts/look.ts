@@ -5,7 +5,7 @@ import { chromium, type Page } from '@playwright/test';
 const base = process.argv[2] ?? 'http://localhost:4184';
 mkdirSync('.look', { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
-const LESSONS = ['cards', 'order', 'hand', 'seven', 'start', 'position', 'outs', 'price', 'reads', 'bet', 'size', 'luck', 'home', 'story'];
+const LESSONS = ['cards', 'order', 'hand', 'seven', 'start', 'position', 'outs', 'price', 'reads', 'ways', 'bet', 'size', 'luck', 'home', 'story'];
 
 async function shoot(kind: 'phone' | 'desktop', work: (page: Page, shot: (n: string) => Promise<void>) => Promise<void>): Promise<void> {
   const context = await browser.newContext(kind === 'phone' ? { viewport: { width: 390, height: 664 }, deviceScaleFactor: 2, hasTouch: true } : { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
@@ -63,7 +63,7 @@ for (const kind of ['phone', 'desktop'] as const) {
           await act.filter({ hasText: /Raise|Bet/ }).click();
           await page.waitForTimeout(350);
           if (await page.locator('.sizer').count()) { await shot(`${where}-size`); await page.locator('.sizer .act').first().click(); }
-        } else if (n % 7 === 3) { await page.getByRole('button', { name: 'What would you do?' }).click(); await page.locator('.caption.answer').waitFor(); await shot(`${where}-help`); await act.filter({ hasText: /Call|Check/ }).click(); }
+        } else if (n % 7 === 3) { await page.getByRole('button', { name: 'Hint', exact: true }).click(); await page.locator('.hint.answer').waitFor(); await shot(`${where}-help`); await act.filter({ hasText: /Call|Check/ }).click(); }
         else await act.filter({ hasText: /Call|Check/ }).click();
         await page.waitForTimeout(150);
       }

@@ -89,7 +89,7 @@ function chart(): Child {
     };
     return h('button', { type: 'button', 'aria-label': name(cell), 'aria-pressed': () => String(picked() === cell), class: () => (shade() > 52 ? 'deep' : undefined), style: () => `--shade:${shade()}%`, onclick: () => picked.set(cell) }, text);
   });
-  return h('div', { class: 'pad' }, h('div', { class: 'chart' }, cells), h('p', { class: 'chart-say', 'aria-live': 'polite' }, h('b', null, () => name(picked())), () => ` wins ${percent(chance(picked()))} against ${others()} random ${others() === '1' ? 'hand' : 'hands'}`), choice('Opponents', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], others, (v) => others.set(v)));
+  return h('div', { class: 'pad' }, h('div', { class: 'chart' }, cells), h('p', { class: 'chart-say', 'aria-live': 'polite' }, h('b', null, () => name(picked())), () => ` wins ${percent(chance(picked()))} against ${others()} random ${others() === '1' ? 'hand' : 'hands'}`), h('div', { class: 'field against' }, h('span', { class: 'field-label' }, 'Players against you'), choice('Players against you', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], others, (v) => others.set(v))));
 }
 
 /** 200 even bets at 60%, one chip each. */
@@ -173,7 +173,7 @@ const label = (text: string | undefined): Child => (text ? h('span', { class: 'r
 function look(show: Show): Child {
   if ('rows' in show) {
     const rows = show.rows.map((r) => h('div', null, label(r.label), cardRow(parse(r.cards), r.lit === undefined ? undefined : parse(r.lit))));
-    return h('div', { class: 'felt rows' }, show.side ? h('div', { class: 'pair' }, rows) : rows);
+    return h('div', { class: 'felt rows' }, show.side ? h('div', { class: rows.length > 4 ? 'pair threes' : 'pair' }, rows) : rows);
   }
   if ('whole' in show) {
     const only = show.whole === true ? DECK : parse(show.whole);
@@ -333,7 +333,7 @@ export function lessonScreen(id: string): Child {
     const { q, answer } = d;
     if (!q.board && !q.hands) return h('div', { class: 'felt rows' }, h('p', { class: 'spot' }, q.ask));
     const names = q.hands?.length === 1 ? ['Yours'] : ['First', 'Second'];
-    return h('div', { class: 'felt rows' }, h('div', { class: 'pair' }, q.hands?.map((x, i) => h('div', null, label(names[i]), cardRow(x)))), h('div', null, label('In the middle'), cardRow(q.board ?? [])), () => (answer() !== undefined && q.good ? deckGrid([...(q.hands?.[0] ?? []), ...(q.board ?? [])], (c) => (q.good?.includes(c) ? 'helps' : undefined), `${q.good.length} cards help`) : null));
+    return h('div', { class: 'felt rows' }, h('div', { class: 'pair' }, q.hands?.map((x, i) => h('div', null, label(names[i]), cardRow(x)))), h('div', null, label('In the middle'), cardRow(q.board ?? [])), () => (answer() !== undefined && q.good ? deckGrid([...(q.hands?.[0] ?? []), ...(q.board ?? [])], (c) => (q.good?.includes(c) ? 'helps' : undefined), `${q.good.length} ${q.lit ?? 'cards help'}`) : null));
   };
 
   const words = (): Child => {

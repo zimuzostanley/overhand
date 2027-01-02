@@ -71,8 +71,7 @@ export function todayScreen(): Child {
     next
       ? h('div', { class: 'group' }, h('h1', null, playing ? `You and ${PLAYERS[next].name}` : `Next: ${PLAYERS[next].name}`), h('p', null, practice === undefined ? `${standing(next)}.` : `Practice ${practice + 1} of ${OPENING.length}.`), h('div', { class: 'actions' }, primary(playing ? 'Carry on' : 'Play', go(`#match-${next}`)), practice === undefined ? null : skip()))
       : h('div', { class: 'group' }, h('h1', null, 'You’ve beaten everyone'), h('p', null, 'With more players, different cards are worth playing.'), h('div', null, primary('Go to the big table', go('#table')))),
-    h('div', { class: 'today-rows' }, h('h2', { class: 'part' }, 'One-on-one'), RIVALS.filter((id) => id !== next).map(rival)),
-    h('div', { class: 'today-rows' }, row('#table', 'The big table', session && session.players.length + 1 === Number(seats) ? `Hand ${session.count}. You have ${session.round.start.stacks[YOU]} chips` : `${seats} players`)),
+    h('div', { class: 'today-rows' }, h('h2', { class: 'part' }, 'Play the computer'), RIVALS.filter((id) => id !== next).map(rival), row('#table', 'The big table', session && session.players.length + 1 === Number(seats) ? `Hand ${session.count}. You have ${session.round.start.stacks[YOU]} chips` : `${seats} players`)),
   );
 }
 

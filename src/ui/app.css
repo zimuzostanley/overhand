@@ -206,12 +206,14 @@ main { flex: 1; min-height: 0; overflow: hidden auto; }
 .felt.rows { min-height: min(300px, 40dvh); align-content: center; justify-items: center; gap: var(--s4); padding: var(--s4) var(--s3); }
 .rows > div:not(.deck, .pair, .split, .dots, .ladder, .ways), .pair > div { display: grid; justify-items: center; gap: 6px; }
 .rows > .pair { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: var(--s3) var(--s5); }
+/* Three to a line, for six of them. */
+.rows > .threes { display: grid; grid-template-columns: repeat(3, auto); }
 .rows .card { --w: min(14cqw, 72px); }
 .rows .pair .card { --w: min(12cqw, 64px); }
 .rows-label { font: var(--strong); }
 .spot { font: var(--title); text-align: center; max-width: 420px; }
 .facts > div:not(.deck) { display: flex; justify-content: space-between; align-items: baseline; width: min(100%, 340px); font: var(--title); font-weight: 400; }
-.facts b { font: var(--display); }
+.facts b { font: var(--display); white-space: nowrap; }
 .study-board .order li { padding: 3px 0; }
 .study-board .order-text { grid-template-columns: 1fr auto; align-items: baseline; flex: 1; margin-right: var(--s3); }
 .study-board .order .card { --w: 20px; }
@@ -370,6 +372,7 @@ h3 { margin: 0; font: var(--strong); }
 .field { display: grid; gap: var(--s2); }
 .field-label { font: var(--strong); }
 .field .choice { max-width: 340px; }
+.field.against { grid-template-columns: auto 1fr; align-items: center; gap: var(--s3); }
 .narrow { max-width: 440px; }
 .part { padding-bottom: var(--s3); }
 

@@ -7,7 +7,7 @@ import { icon } from '../icons.ts';
 import { cardFace } from '../cards.ts';
 import { effect, h, onCleanup, root, signal, untracked, type Child } from '../dom.ts';
 import { choice, iconButton } from '../widgets.ts';
-import { button, counting, prices } from './charts.ts';
+import { button, counting, prices, winning } from './charts.ts';
 import type { Topic } from './entry.ts';
 import { formatted } from './format.ts';
 import { active, answer, local, problem, type Turn } from './providers.ts';
@@ -145,9 +145,9 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   const suggestion = (label: string, question: string) => button(label, () => prompt(question));
   const prompts = [
     topic.lesson && suggestion('Explain simply', 'Explain this in simpler words.'),
-    p ? p.board.length === 5 ? suggestion('Best five', 'Which five cards play, and why?') : suggestion('Count my outs', 'Which cards are my outs and how do I count them?')
-      : suggestion('Count outs', 'How do I count outs?'),
-    p ? suggestion('What beats me?', 'What could beat me?') : suggestion('Hand basics', 'How does a hand work?'),
+    p ? p.board.length === 5 ? suggestion('Which five count?', 'Which five cards play, and why?') : suggestion('Which cards help me?', 'Which cards are my outs and how do I count them?')
+      : suggestion('Counting outs', 'How do I count outs?'),
+    p ? suggestion('What beats me?', 'What could beat me?') : suggestion('How a hand works', 'How does a hand work?'),
     !topic.lesson && suggestion('Check, bet or fold?', 'When can I check, bet or fold?'),
   ];
   const chat = h('section', { class: 'ask-chat' },
@@ -169,11 +169,11 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
   );
   const oddsPanel = h('div', { class: 'ask-scroll stack' }, prices(practice ? undefined : topic.chips, odds, prompt));
   const countPanel = h('div', { class: 'ask-scroll stack' }, p ? counting(p, odds, earlier, change, prompt, topic.target, [
-    p.board.length ? iconButton('back', 'Previous street', () => change({ hole: p.hole, board: p.board.slice(0, p.board.length === 3 ? 0 : -1) })) : null,
-    practice ? iconButton('retry', 'Reset to original', reset) : null,
+    practice && p.board.length ? iconButton('back', 'Take back the last cards', () => change({ hole: p.hole, board: p.board.slice(0, p.board.length === 3 ? 0 : -1) })) : null,
+    practice ? iconButton('retry', 'Back to the real hand', reset) : null,
   ]) : [
-    h('p', null, 'Counting starts with two private cards. Try a flush draw with two hearts in your hand and two on the flop.'),
-    button('Try a practice flop', () => change(position(parse('Ah 7h'), parse('9h 2h 4c'))!), 'primary'),
+    h('p', null, 'There are no cards to count here. Try a hand with two hearts, and two more in the middle.'),
+    button('Show me one', () => change(position(parse('Ah 7h'), parse('9h 2h 4c'))!), 'primary'),
   ]);
   const switchTo = (next: Tab) => {
     if (next === 'AI' && pending.peek()) return;
@@ -181,6 +181,7 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
     tab.set(next);
     if (next === 'Ask') end();
   };
+  const explain = () => { tab.set('Count cards'); countPanel.querySelector('.ask-win')?.scrollIntoView({ block: 'start' }); };
   const saved = waiting<Question>(slot);
   const provider = untracked(active);
   if (saved && saved.data.key === key && saved.data.original === original && provider && local(provider) && saved.provider === provider) {
@@ -197,10 +198,8 @@ function study(topic: Topic, p: Position | undefined, practice: boolean, fresh: 
       iconButton('close', 'Close coach', close)),
     layout,
     p ? h('div', { class: 'ask-holding' }, h('strong', null, count(p).holding),
-      h('span', { title: 'Expected pot share against one random hand' }, () => {
-        const e = odds();
-        return e ? pct(e.share) + ' share vs one random hand' : '';
-      })) : null,
+      // Keeps its line while the flop is counted, so nothing below moves.
+      () => { const e = odds(); return e ? h('button', { type: 'button', onclick: explain }, winning(e)) : h('span', null, 'Counting'); }) : null,
     choice<Tab>('Study tools', [['Ask', 'Ask'], ['Count cards', 'Count cards'], ['Pot odds', 'Pot odds']], tab, switchTo),
     () => {
       if (tab() === 'AI') return h('div', { class: 'ask-scroll' }, connection(() => switchTo('Ask')));

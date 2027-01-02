@@ -1,10 +1,10 @@
 // Endless small questions, made up on the spot and answered by the same code
 // that runs the table.
-import { DECK, without, type Card } from './cards.ts';
+import { DECK, rankName, rankOf, rankPlural, without, type Card } from './cards.ts';
 import { describe, kindOf, score } from './evaluate.ts';
 import { draw, type Random } from './random.ts';
 
-export type DrillKind = 'winner' | 'outs' | 'price';
+export type DrillKind = 'winner' | 'outs' | 'price' | 'ways';
 export interface Drill {
   readonly ask: string;
   readonly options: readonly string[];
@@ -14,6 +14,8 @@ export interface Drill {
   readonly hands?: readonly (readonly Card[])[];
   /** Cards to light up on the deck once answered. */
   readonly good?: readonly Card[];
+  /** What the lit cards are, if they aren't ones that help. */
+  readonly lit?: string;
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -73,4 +75,30 @@ function price(random: Random): Drill {
   }
 }
 
-export const makeDrill = (kind: DrillKind, random: Random): Drill => ({ winner, outs, price })[kind](random);
+const COUNTS = [3, 6, 9, 12, 16];
+
+/** How many ways someone else can hold two cards, once you've seen five. */
+function ways(random: Random): Drill {
+  const pair = random() < 0.5;
+  for (;;) {
+    const cards = draw(DECK, 5, random);
+    const [a, b] = draw(Array.from({ length: 13 }, (_, r) => r), 2, random).sort((x, y) => y - x) as [number, number];
+    const left = (r: number) => without(cards).filter((c) => rankOf(c) === r);
+    const [x, y] = [left(a), left(b)];
+    const count = pair ? (x.length * (x.length - 1)) / 2 : x.length * y.length;
+    // With none of them out it's 6 or 16 every time, so mostly skip those.
+    if (!COUNTS.includes(count) || ((count === 6 && pair) || count === 16 ? random() < 0.8 : false)) continue;
+    return {
+      ask: pair ? `How many ways can they have two ${rankPlural(a)}?` : `How many ways can they have ${rankName(a)}-${rankName(b)}?`,
+      options: COUNTS.map(String),
+      right: COUNTS.indexOf(count),
+      why: pair ? `There are ${x.length} ${rankPlural(a)} left. You can choose two of them ${count} ways.` : `${x.length} ${rankPlural(a)} and ${y.length} ${rankPlural(b)} are left. ${x.length} times ${y.length} is ${count}.`,
+      board: cards.slice(2),
+      hands: [cards.slice(0, 2)],
+      good: pair ? x : [...x, ...y],
+      lit: 'left',
+    };
+  }
+}
+
+export const makeDrill = (kind: DrillKind, random: Random): Drill => ({ winner, outs, price, ways })[kind](random);

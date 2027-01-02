@@ -664,7 +664,7 @@ test('what a chance is made of is shown at the table, and the back button leads 
   }
   await page.goBack();
   await expect(page).toHaveURL(/#today$/);
-  await expect(page.getByRole('heading', { name: 'One-on-one' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Play the computer' })).toBeVisible();
   await page.goForward();
   await expect(page.locator('.seat.you')).toBeVisible();
   expect(await mine()).toEqual(before);
@@ -681,7 +681,7 @@ test('starting over asks first, then goes back to the first practice round', asy
   await page.getByRole('button', { name: 'Start over from the beginning' }).click();
   await page.getByRole('button', { name: 'Keep playing' }).click();
   await page.goto('/#today');
-  await expect(page.getByRole('heading', { name: 'One-on-one' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Play the computer' })).toBeVisible();
   await page.goto('/#options');
   await page.getByRole('button', { name: 'Start over from the beginning' }).click();
   await page.getByRole('button', { name: 'Start over', exact: true }).click();

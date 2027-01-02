@@ -5,7 +5,7 @@
 .ask-body > :is(header, .choice, .ask-cards) { flex: none; }
 .ask-body header { display: flex; align-items: center; gap: var(--s1); margin-right: -10px; min-height: 50px; }
 .ask-body header h2 { margin-right: auto; font: var(--title); }
-.ask-link { font: var(--small); }
+.ask-link { font: var(--small); padding-inline: 0; }
 .ask-link:disabled { color: var(--text-2); }
 .ask-body .choice button { height: auto; min-height: 38px; font-size: 15px; }
 .ask-body .ask-cards { padding: var(--s2) var(--s3) var(--s3); border-radius: var(--radius); background: var(--felt); display: flex; gap: var(--s4); color: var(--felt-text); }
@@ -13,7 +13,8 @@
 .ask-cards .card { --w: min(9.6vw, 42px); display: block; }
 .ask-card { background: none; border: 0; padding: 0; border-radius: var(--radius); }
 .ask-cards p { font: var(--small); }
-.ask-holding { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s2); font: var(--small); color: var(--text-2); }
+.ask-holding { display: grid; flex: none; font: var(--small); color: var(--text-2); }
+.ask-holding button { justify-self: start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-align: left; cursor: pointer; }
 .ask-holding strong { color: var(--text); }
 .ask-holding strong::first-letter { text-transform: uppercase; }
 .ask-scroll { min-height: 0; overflow: auto; flex: 1; padding: var(--s2) var(--s4) var(--s4); margin-inline: calc(-1 * var(--s4)); overscroll-behavior: contain; scrollbar-width: thin; }
@@ -30,7 +31,8 @@
 .ask-chip[aria-pressed=true] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 .count-target { min-height: 36px; padding: var(--s1) var(--s2); gap: 6px; }
 .count-target span { min-width: 20px; padding-inline: 4px; border-radius: var(--radius); background: color-mix(in srgb, currentColor 12%, transparent); font-variant-numeric: tabular-nums; text-align: center; }
-.count-detail { display: grid; gap: var(--s1); }
+.count-detail { margin: 0; font: var(--small); }
+.ask-maths { padding-top: var(--s2); }
 .study-deck { background: var(--felt); border-radius: var(--radius); padding: var(--s2); }
 .study-deck .pip { width: 100%; border: 0; padding: 0; min-width: 0; }
 .study-deck button:hover { outline: 2px solid var(--accent); }

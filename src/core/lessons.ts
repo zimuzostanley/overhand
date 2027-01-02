@@ -256,7 +256,7 @@ export const LESSONS: readonly Lesson[] = [
     part: 'Thinking it through',
     steps: [
       { show: { rows: [{ label: 'Yours', cards: 'Ah 7h' }, { label: 'In the middle', cards: 'Kh 9h 2c 4s' }] }, head: 'Should you pay for one more card?', say: 'You need a heart. There’s 60 in the pot, and someone bets 20.' },
-      { show: { split: [['Pot', 60], ['Their bet', 20], ['You pay', 20]], mark: 2 }, head: 'You’d pay a fifth of the pot', say: 'If you call, the pot is 100, and 20 of it came from you. So you need to win one time in five.' },
+      { show: { split: [['Pot', 60], ['Their bet', 20], ['You pay', 20]], mark: 2 }, head: 'You’d pay a fifth of the pot', say: 'If you call, the pot is 100, and 20 of it came from you. So you need to win one time in five. That’s called the pot odds.' },
       { show: { dots: { of: 46, hit: 9, label: '9 hearts in 46 cards' } }, head: 'And you win about one in five', say: 'So the price is fair. You can call.' },
       { show: { facts: [['Miss 4 times', '−80'], ['Hit once', '+80']] }, head: 'Missing is part of it', say: 'Call five times and you usually miss four. The one time you hit pays it all back.' },
       {
@@ -265,6 +265,7 @@ export const LESSONS: readonly Lesson[] = [
         turn: { ask: 'Same cards, same 60 in the pot, but now they bet 60. Call or fold?', options: ['Call', 'Fold'], right: 1, nudge: 'You’d pay 60 and the pot would be 180. How often would you need to win?' },
       },
       { show: { facts: [['Already in the pot', 'forget it'], ['This bet', 'think about it']] }, head: 'What you paid is gone', say: 'Those chips belong to the pot now. “I’ve paid too much to fold” is how people lose even more.' },
+      { show: { facts: [['The pot if you call', '120'], ['If a heart comes', 'maybe 40 more']] }, head: 'A good card can win you more', say: 'Now they bet 30. You need 25% and have 20%. But if they’d pay you 40 more when a heart comes, you can call.' },
       { show: { drill: 'price' }, say: 'Practise a few. Divide what you pay by the pot after you’ve paid.' },
       { show: { facts: [['They bet ¼ of the pot', '17%'], ['Half the pot', '25%'], ['All of the pot', '33%']] }, head: 'Three to remember', say: 'This is how often you need to win to make a call worth it.' },
     ],
@@ -282,6 +283,26 @@ export const LESSONS: readonly Lesson[] = [
       { show: { table: CAREFUL, at: 10, read: 1, point: [1] }, head: 'Then Noor bets 60', say: 'Your tens haven’t changed, but the list has. Noor now beats you more often than not.' },
       { show: { table: WILD, at: 10, read: 1, point: [1] }, head: 'What if it’s Kit?', say: 'Same cards, same bets. But Kit bets with anything, so about four in ten of these hands are nothing at all.' },
       { show: { facts: [['Rarely bets', 'believe it'], ['Always bets', 'doubt it']] }, head: 'So watch how people play', say: 'Even when you’ve folded. At the table here, tap a player to see their style.' },
+    ],
+  },
+  {
+    id: 'ways',
+    title: 'Counting their cards',
+    about: 'Some hands are more likely than others',
+    part: 'Playing people',
+    steps: [
+      { show: { rows: ['As Ah', 'As Ad', 'As Ac', 'Ah Ad', 'Ah Ac', 'Ad Ac'].map((cards) => ({ cards })), side: true }, head: 'Two aces can come six ways', say: 'There are four aces in the deck. These are all the ways to hold two of them.' },
+      { show: { pick: { from: 'As Ah Ad Ac Ks Kh Kd Kc', taken: '' } }, head: 'Ace-king can come 16 ways', say: 'Any of four aces can go with any of four kings. Four times four is 16.' },
+      { show: { facts: [['Two aces', '6 ways'], ['Ace-king', '16 ways']] }, head: 'More ways means more likely', say: 'So before you see any cards, someone has ace-king nearly three times as often as two aces.' },
+      {
+        show: { rows: [{ label: 'Yours', cards: 'Ad Qc', lit: 'Ad' }] },
+        say: 'You have one ace, so only three are left. You can choose two of those three ways.',
+        turn: { ask: 'You hold an ace. How many ways can someone else have two aces?', options: ['6', '3', '1'], right: 1, nudge: 'Three aces are left. Leave out one at a time, and see which two stay.' },
+      },
+      { show: { rows: [{ label: 'In the middle', cards: 'Kh 8c 3s' }] }, head: 'Three the same? Nine ways', say: 'For three kings they need two of the three kings left: three ways. Eights and threes are the same, so nine.' },
+      { show: { facts: [['Three of a kind', '9 ways'], ['A pair of kings', '36 ways']] }, head: 'A pair is far more common', say: 'Just count a king with an ace, a queen or a jack. Three kings times four is 12 ways each, so 36.' },
+      { show: { drill: 'ways' }, say: 'Practise a few. First count what’s left of each card.' },
+      { show: { facts: [['Hands that beat you', '9 ways'], ['Hands you beat', '6 ways']] }, head: 'Then look at the price', say: 'You win 6 times in 15, which is 40%. If they bet the whole pot you need 33%, so you call.' },
     ],
   },
   {

@@ -2,7 +2,7 @@
 // Recompute the count on each attempt instead of keeping somebody's answer.
 import { helps } from '../../core/count.ts';
 import { KINDS, kindOf, score } from '../../core/evaluate.ts';
-import { pct, position, street, type Position } from '../../core/study.ts';
+import { position, street, type Position } from '../../core/study.ts';
 import { cardRow } from '../cards.ts';
 import { h, signal } from '../dom.ts';
 import { iconButton } from '../widgets.ts';
@@ -41,8 +41,8 @@ export function saveDrill(cards: Position, target: () => string) {
 
 function practice(d: Drill) {
   const { cards: p, target } = d;
-  const question = target === 'All' ? 'How many next cards improve your hand category? Exclude pairs and trips made only on the board.' :
-    'How many next cards make ' + (target === combined ? 'a straight, flush or straight flush' : target.toLowerCase()) + ' your strongest category?';
+  const question = target === 'All' ? 'How many cards would give you a better kind of hand? Pairs that everyone gets don’t count.' :
+    'How many cards would give you ' + (target === combined ? 'a straight or a flush' : (['Three of a kind', 'Two pair', 'Four of a kind'].includes(target) ? '' : 'a ') + target.toLowerCase()) + '?';
   const guess = h('input', { type: 'number', min: '0', max: '50', required: true, inputmode: 'numeric', 'aria-label': 'Your count' });
   const feedback = h('div', {role:'status'});
   const check = (e: Event) => {
@@ -55,12 +55,11 @@ function practice(d: Drill) {
     });
     const n = matches.length;
     feedback.replaceChildren(h('strong', null, guess.valueAsNumber === n ? 'Correct' : 'Count again'),
-      h('p', null, n + ' of ' + next.unseen + ' unseen cards (' + pct(n / next.unseen) + ')'),
-      h('p', { class:'note' }, 'Start with 52 and subtract the ' + (52 - next.unseen) + ' visible cards. Each matching card counts once. Improving does not guarantee a win.'),
-      matches.length ? cardRow(matches) : '');
+      h('p', null, n + ' of the ' + next.unseen + ' cards you can’t see, or ' + Math.round(100 * n / next.unseen) + '%'),
+            matches.length ? cardRow(matches) : '');
   };
   return h('details', { class: 'saved-drill' },
-    h('summary', null, (target === 'All' ? 'All improvements' : target) + ' (' + street(p).toLowerCase() + ')', cardRow(p.hole), cardRow(p.board)),
+    h('summary', null, (target === 'All' ? 'Any better hand' : target) + ' (' + street(p).toLowerCase() + ')', cardRow(p.hole), cardRow(p.board)),
     h('div', {class:'stack'}, h('p', null, question),
       h('form', {onsubmit: check}, guess, h('button',{type:'submit',class:'primary'},'Check count')),
       feedback,

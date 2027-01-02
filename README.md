@@ -12,9 +12,9 @@ The practice table, built-in hints, lessons and odds tools work without an accou
 
 Choose **Ask** at the table, in a replay or in a lesson. Tap one of your cards or a shared card for a question about it. **Learn → Try the odds** opens a practice example.
 
-- **Count cards** marks the unseen cards that immediately improve your hand category. Select a category and choose **Count with me** to step through them. Deal a practice street or tap an unseen card. The practice deck is generated from the visible cards and never reads the next card in the real deal.
-- **Pot odds** changes the pot, call cost and your estimated share independently. The break-even share is the call divided by the final pot. The example assumes no further betting, fees or side pots.
-- The chart compares your share against a single uniformly random rival at each street. Preflop uses the starting-hand estimates. From the flop onwards a worker counts all remaining boards and rival pairs with half credit for ties. The table hint also considers how the actual players bet, so its answer can differ.
+- **Count cards** shows the better hands the next card could give you and how many cards make each. Choose one to mark its cards, and **Count with me** to step through them. Deal a card or tap one to try it. The practice deck comes from the visible cards and never reads the next card in the real deal.
+- **Pot odds** compares how often you need to win (the call divided by the final pot) with how often you think you will. It assumes no further betting, fees or side pots.
+- “These cards beat a random hand 68 times in 100” is for your cards against one player who could hold any two. Before the flop it uses the starting-hand estimates. From the flop a worker counts every remaining board and hand, with half credit for ties. The table hint also considers how the actual players bet, so its answer can differ. The sums are behind **Show the maths**.
 
 ## Optional AI
 
